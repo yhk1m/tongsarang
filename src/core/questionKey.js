@@ -40,6 +40,35 @@ export const CATEGORY_TO_MONTH = {
   '3월': '03'
 };
 
+/**
+ * 2026-11-30 까지 한국지리만 분류를 '9모', '10월학평' 식으로 적었다. 지금은 다른 과목처럼 '9월', '10월'.
+ * 브라우저에 저장된 옛 키(성취기준 연결, 관리자 수정값)를 새 키로 옮길 때 쓴다.
+ */
+export function modernCategory(category) {
+  if (category === '6모') return '6월';
+  if (category === '9모') return '9월';
+  const m = /^(\d+월)학평$/.exec(category);
+  return m ? m[1] : category;
+}
+
+/** 과목별 { 키: 값 } 묶음에서 한국지리 옛 키를 새 키로 바꾼다. 바뀐 게 있으면 true. */
+export function migrateKorgeoKeys(bySubject) {
+  const map = bySubject && bySubject['한국지리'];
+  if (!map) return false;
+  let changed = false;
+  for (const key of Object.keys(map)) {
+    const parts = key.split('_');
+    const cat = modernCategory(parts[1]);
+    if (cat === parts[1]) continue;
+    parts[1] = cat;
+    const next = parts.join('_');
+    if (!(next in map)) map[next] = map[key];
+    delete map[key];
+    changed = true;
+  }
+  return changed;
+}
+
 /** 학년 구분이 필요한 과목 (통합사회만 고1/고2가 공존한다) */
 export const GRADED_SUBJECTS = new Set(['통합사회']);
 

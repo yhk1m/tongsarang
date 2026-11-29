@@ -12,9 +12,9 @@ import json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GT = os.path.join(os.path.dirname(ROOT), 'geotester-v2', 'src', 'lib', 'constants.ts')
 SUBJ = {'w': '세계지리', 'k': '한국지리'}
-# 분류 표기: 한국지리만 6모/9모, 나머지는 6월/9월. 11월 = 수능
+# 분류 표기: 6월/9월/수능 (2026-11-30 부터 한국지리도 같은 표기)
 CAT = {
-    '한국지리': {'06': '6모', '09': '9모', '11': '수능'},
+    '한국지리': {'06': '6월', '09': '9월', '11': '수능'},
     '세계지리': {'06': '6월', '09': '9월', '11': '수능'},
 }
 KO_CAT = {'수능': '11', '6모': '06', '9모': '09'}

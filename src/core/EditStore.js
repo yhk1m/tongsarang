@@ -1,10 +1,14 @@
-import { questionKey } from './questionKey.js';
+import { questionKey, migrateKorgeoKeys } from './questionKey.js';
 
 const STORAGE_KEY = 'tongsarang_field_edits';
 
 export class EditStore {
   constructor() {
     this.data = this._load();
+    // 한국지리 분류 표기 변경('9모' → '9월')에 맞춰 저장된 수정값 키를 옮긴다
+    try {
+      if (migrateKorgeoKeys(this.data)) this._save();
+    } catch { /* 저장소를 못 쓰면 건너뛴다 */ }
   }
 
   _load() {

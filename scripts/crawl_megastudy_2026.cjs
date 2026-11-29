@@ -17,6 +17,8 @@ const os = require('os');
 const path = require('path');
 const { execSync } = require('child_process');
 
+const { sortRows } = require('./sort_data.cjs');
+
 const DATA_DIR = path.join(__dirname, '..', 'public', 'data');
 const RATE_API = 'https://www.megastudy.net/Entinfo/correctRate/main_rate_ax.asp';
 
@@ -46,7 +48,7 @@ const ISS_EXAMS = [
 const SUBJECTS = {
   생활과윤리: { tab: 5, subCd: '4117', catStyle: 'plain' },
   윤리와사상: { tab: 5, subCd: '4118', catStyle: 'plain' },
-  한국지리: { tab: 5, subCd: '4102', catStyle: 'hakpyeong' },
+  한국지리: { tab: 5, subCd: '4102', catStyle: 'plain' },
   세계지리: { tab: 5, subCd: '4103', catStyle: 'plain' },
   동아시아사: { tab: 5, subCd: '4116', catStyle: 'plain' },
   세계사: { tab: 5, subCd: '4107', catStyle: 'plain' },
@@ -59,7 +61,7 @@ const SUBJECTS = {
 function category(month, moc, catStyle) {
   if (month === '11') return '수능';
   const n = String(Number(month));
-  if (catStyle === 'hakpyeong') return moc ? `${n}모` : `${n}월학평`;
+  // 2026-11-30 까지 한국지리만 '9모', '10월학평' 식이었다. 지금은 모든 과목이 '9월', '10월'.
   return `${n}월`;
 }
 
@@ -122,7 +124,9 @@ function loadData(subject) {
   return JSON.parse(fs.readFileSync(path.join(DATA_DIR, `${subject}.json`), 'utf8'));
 }
 
-function saveData(subject, data) {
+function saveData(subject, rows) {
+  // 시행일 최신순 (수능이 그해 10월 학평보다 위)
+  const data = sortRows(subject, rows);
   data.forEach((d, i) => { d['순번'] = i + 1; });
   fs.writeFileSync(path.join(DATA_DIR, `${subject}.json`), JSON.stringify(data, null, 2), 'utf8');
 }

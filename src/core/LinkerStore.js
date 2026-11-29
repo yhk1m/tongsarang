@@ -1,9 +1,10 @@
-import { questionKey } from './questionKey.js';
+import { questionKey, migrateKorgeoKeys } from './questionKey.js';
 
 const STORAGE_KEY = 'tongsarang_achievement_mappings';
 const DEFAULTS_LOADED_KEY = 'tongsarang_defaults_loaded_v6';
 
 const MIGRATION_KEY = 'tongsarang_migration_tongsahoe_2022';
+const KORGEO_MIGRATION_KEY = 'tongsarang_migration_korgeo_category';
 
 // 통합사회 2015→2022 성취기준 코드 매핑
 const TONGSAHOE_2015_TO_2022 = {
@@ -42,6 +43,16 @@ export class LinkerStore {
   constructor() {
     this.data = this._load();
     this._migrateTongsahoe2022();
+    this._migrateKorgeoCategory();
+  }
+
+  /** 한국지리 분류 표기 변경('9모' → '9월')에 맞춰 저장된 키를 옮긴다 (1회) */
+  _migrateKorgeoCategory() {
+    try {
+      if (localStorage.getItem(KORGEO_MIGRATION_KEY)) return;
+      if (migrateKorgeoKeys(this.data)) this._save();
+      localStorage.setItem(KORGEO_MIGRATION_KEY, '1');
+    } catch { /* 저장소를 못 쓰면 건너뛴다 */ }
   }
 
   _load() {
