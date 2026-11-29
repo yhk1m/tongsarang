@@ -162,6 +162,19 @@ body { min-height: 100vh; }
 .subject-item.active { background: var(--accent-weak); font-weight: var(--fw-semibold); }
 .subject-item.active .icon { visibility: visible; }
 
+/* 머리말 오른쪽: 방문자 수와 Family Sites (2026-11-30 꼬리말에서 옮김) */
+.header-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: auto;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+/* 패밀리 사이트 목록: body 의 overflow-wrap:anywhere 때문에 이름이 쪼개지지 않게 */
+.header-meta .bgnl-fam { overflow-wrap: normal; }
+
 .header-buttons {
   display: flex;
   gap: var(--sp-2);
@@ -196,17 +209,6 @@ body { min-height: 100vh; }
 
 .site-footer a:hover { color: var(--text-strong); }
 
-/* 방문자 수와 Family Sites 버튼은 늘 한 줄 */
-.site-footer .footer-line {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-  flex-wrap: nowrap;
-  white-space: nowrap;
-}
-
-/* 패밀리 사이트 목록: body 의 overflow-wrap:anywhere 때문에 이름이 쪼개지지 않게 */
-.site-footer .bgnl-fam { overflow-wrap: normal; }
 
 .visitor-counter strong {
   color: var(--text);
@@ -434,6 +436,8 @@ td.no-data span { display: block; }
     flex-wrap: wrap;
   }
   .header-sub { display: none; }
+  /* 휴대폰: 방문자 수와 Family Sites 는 단추 아래 한 줄 */
+  .header-meta { order: 3; width: 100%; justify-content: space-between; margin-left: 0; }
   .subject-menu-btn { display: inline-flex; }
   .topbar .tabs-wrapper { display: none; }
   .header-buttons { width: 100%; }
