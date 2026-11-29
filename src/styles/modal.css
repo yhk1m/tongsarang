@@ -25,6 +25,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-image {
@@ -100,6 +102,75 @@
 }
 .modal-error strong { color: #ffffff; font-size: var(--fs-title-s); font-weight: var(--fw-semibold); }
 .modal-error small { margin-top: var(--sp-3); color: #a9b1bd; font-size: var(--fs-caption); }
+
+/* 해설 칸 */
+.explain {
+  width: min(100%, 860px);
+  margin-top: var(--sp-3);
+  flex-shrink: 0;
+}
+
+.explain-toggle,
+.explain-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--btn-h);
+  padding: 0 var(--sp-4);
+  border: 0;
+  border-radius: var(--r-control);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.explain-toggle:hover,
+.explain-link:hover { background: rgba(255, 255, 255, 0.22); }
+.explain-toggle:focus-visible,
+.explain-link:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.explain-toggle .icon { transition: transform var(--dur) var(--ease); }
+.explain.is-open .explain-toggle .icon { transform: rotate(180deg); }
+
+.explain-body {
+  margin-top: var(--sp-2);
+  padding: var(--sp-5);
+  border-radius: var(--r-card);
+  color: var(--text);
+  background: var(--surface);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-align: left;
+}
+.explain-text p { margin: 0 0 var(--sp-2); word-break: keep-all; overflow-wrap: anywhere; }
+.explain-tag {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text-strong);
+  font-weight: var(--fw-bold);
+}
+.explain-source {
+  margin: var(--sp-3) 0 0;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+.explain-source a { color: var(--accent-text); }
+
+.explain-why {
+  margin: var(--sp-2) 0 0;
+  color: #c4cad3;
+  font-size: var(--fs-small);
+  line-height: var(--lh-body);
+  text-align: center;
+  word-break: keep-all;
+}
 
 @media (max-width: 768px) {
   .modal-close { top: var(--sp-2); right: var(--sp-2); }

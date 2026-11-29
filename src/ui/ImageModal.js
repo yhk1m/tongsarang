@@ -1,5 +1,8 @@
 import { imageFileName } from '../core/questionKey.js';
 import { icon } from './icons.js';
+import { buildExplanation } from './Explanation.js';
+
+let _showToken = 0;
 
 // 탐색 상태
 let _navSubject = '';
@@ -77,31 +80,32 @@ function _showCurrent(subject, year, category, number, grade) {
   const label = `${subject}  ${year}학년도 ${gradeLabel}${category} ${number}번`;
   const counter = _navList.length > 0 ? `  ${_navIndex + 1} / ${_navList.length}` : '';
 
-  const img = new Image();
-  img.className = 'modal-image';
-  img.alt = '문제 이미지';
-
-  img.onload = () => {
+  const token = ++_showToken;
+  const shown = imgEl => {
     body.innerHTML = '';
-    body.appendChild(img);
+    body.appendChild(imgEl);
     const info = document.createElement('div');
     info.className = 'modal-info';
     info.textContent = label + counter;
     body.appendChild(info);
+    document.getElementById('modalContent').scrollTop = 0;
+    // 해설 칸 (자료가 늦게 와도 그사이 다른 문제로 넘어갔으면 붙이지 않는다)
+    buildExplanation(subject, { 학년도: year, 분류: category, 번호: number, 학년: grade }).then(node => {
+      if (node && token === _showToken) body.appendChild(node);
+    });
   };
+
+  const img = new Image();
+  img.className = 'modal-image';
+  img.alt = '문제 이미지';
+
+  img.onload = () => shown(img);
 
   img.onerror = () => {
     const pngImg = new Image();
     pngImg.className = 'modal-image';
     pngImg.alt = '문제 이미지';
-    pngImg.onload = () => {
-      body.innerHTML = '';
-      body.appendChild(pngImg);
-      const info2 = document.createElement('div');
-      info2.className = 'modal-info';
-      info2.textContent = label + counter;
-      body.appendChild(info2);
-    };
+    pngImg.onload = () => shown(pngImg);
     pngImg.onerror = () => {
       body.innerHTML = `
         <div class="modal-error">
