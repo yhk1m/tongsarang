@@ -60,11 +60,14 @@ export function renderFilterPanel() {
           </div>
         </div>
         <div class="filter-group filter-group-wide filter-group-check">
-          <label class="filter-check" for="favoriteOnly">
-            <input type="checkbox" id="favoriteOnly">
-            <span>즐겨찾기만 보기 (<span class="num" id="favoriteCount">0</span>문항)</span>
-          </label>
-          <span class="filter-help">${FAVORITE_NOTE}</span>
+          <div class="filter-check-row">
+            <label class="filter-check" for="favoriteOnly">
+              <input type="checkbox" id="favoriteOnly">
+              <span>즐겨찾기만 보기 (<span class="num" id="favoriteCount">0</span>문항)</span>
+            </label>
+            ${infoButton('favoriteHelp', '즐겨찾기 저장 안내')}
+          </div>
+          <span class="filter-help filter-pop" id="favoriteHelp" role="note" hidden>${FAVORITE_NOTE}</span>
         </div>
         <div class="filter-group filter-group-action">
           <button type="button" class="btn btn-ghost" id="btnResetFilter">${icon.reset()}조건 지우기</button>
@@ -141,10 +144,38 @@ export function resetFilterValues() {
   updateFilterCount();
 }
 
+/** 안내 글을 여닫는 ⓘ 단추 */
+function infoButton(target, label) {
+  return `<button type="button" class="filter-info" aria-label="${label}" aria-expanded="false" aria-controls="${target}">${icon.info(18)}</button>`;
+}
+
+/** ⓘ 단추: 누르면 안내 말풍선을 열고, 바깥을 누르거나 Esc 를 누르면 닫는다 */
+function bindInfoButtons() {
+  const buttons = [...document.querySelectorAll('.filter-info')];
+  const setOpen = (btn, open) => {
+    btn.setAttribute('aria-expanded', String(open));
+    document.getElementById(btn.getAttribute('aria-controls')).hidden = !open;
+  };
+  buttons.forEach(btn => btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    buttons.forEach(b => setOpen(b, false));
+    setOpen(btn, open);
+  }));
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.filter-info, .filter-pop')) buttons.forEach(b => setOpen(b, false));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const opened = buttons.find(b => b.getAttribute('aria-expanded') === 'true');
+    if (opened) { setOpen(opened, false); opened.focus(); }
+  });
+}
+
 export function bindFilterEvents({ onApply: apply, onReset: reset, onChapterChange }) {
   // 조건을 바꿀 때마다 접힌 막대의 '조건 n개' 도 맞춘다
   const onApply = () => { apply(); updateFilterCount(); };
   const onReset = () => { reset(); updateFilterCount(); };
+  bindInfoButtons();
 
   // 조건 접기: 휴대폰에서는 처음에 접어 둔다
   const toggle = document.getElementById('filterToggle');

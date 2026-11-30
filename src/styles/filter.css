@@ -198,3 +198,38 @@
   cursor: pointer;
 }
 .filter-help { display: block; color: var(--text-muted); font-size: var(--fs-caption); }
+
+/* ⓘ 단추와 안내 말풍선 */
+.filter-group-check { position: relative; }
+.filter-check-row { display: flex; align-items: center; gap: var(--sp-1); }
+.filter-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.filter-info:hover,
+.filter-info[aria-expanded="true"] { color: var(--text-strong); background: var(--accent-weak); }
+.filter-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.filter-pop {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-3);
+  color: var(--text);
+  line-height: 1.5;
+}
+.filter-pop[hidden] { display: none; }

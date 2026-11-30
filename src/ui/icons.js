@@ -20,6 +20,7 @@ export const icon = {
   edit: (s) => svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', s),
   undo: (s) => svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', s),
   sort: (s) => svg('<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>', s),
+  info: (s) => svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', s),
   star: (s) => svg('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>', s),
   download: (s) => svg('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', s),
 };
