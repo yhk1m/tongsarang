@@ -43,19 +43,37 @@ function renderText(text) {
   return box;
 }
 
+/** 수능, 모의평가 해설을 싣지 않는 이유 (해설 칸과 모의고사 정답표가 함께 쓴다) */
+export function linkReason(kind) {
+  return kind === '평가원'
+    ? '수능과 모의평가 해설은 EBS가 직접 쓴 글이라 통사랑에 옮겨 싣지 않고, EBSi 해설지로 바로 연결해 드려요.'
+    : '이 시험의 해설지는 글을 옮겨 오기 어려운 형식(스캔 그림 등)이라 EBSi 해설지로 연결해 드려요.';
+}
+
+/**
+ * 문항의 해설 자료. 없으면 null.
+ * @returns {Promise<{kind: string, url: string, source?: string, text?: string} | null>}
+ *   text 는 학력평가 해설 글이 있을 때만
+ */
+export async function explanationOf(subject, q) {
+  const data = await load(subject);
+  if (!data) return null;
+  const key = keyOf(q.학년도, q.분류, q.번호, q.학년);
+  const exam = data.exams?.[key.slice(0, key.lastIndexOf('_'))];
+  if (!exam) return null;
+  const text = exam.kind === '학평' ? data.items?.[key] : undefined;
+  return { ...exam, ...(text ? { text } : {}) };
+}
+
 /**
  * 문항에 맞는 해설 칸을 만든다. 해설 자료가 없으면 null.
  * @param {string} subject 과목
  * @param {{학년도, 분류, 번호, 학년}} q 문항
  */
 export async function buildExplanation(subject, q) {
-  const data = await load(subject);
-  if (!data) return null;
-  const key = keyOf(q.학년도, q.분류, q.번호, q.학년);
-  const examKey = key.slice(0, key.lastIndexOf('_'));
-  const exam = data.exams?.[examKey];
-  const text = data.items?.[key];
+  const exam = await explanationOf(subject, q);
   if (!exam) return null;
+  const text = exam.text;
 
   const wrap = el('section', 'explain');
 
@@ -92,10 +110,7 @@ export async function buildExplanation(subject, q) {
   link.rel = 'noopener';
   link.innerHTML = `<span>EBSi 해설지에서 ${Number(q.번호)}번 해설 보기</span>${icon.external(16)}`;
   wrap.appendChild(link);
-  const why = el('p', 'explain-why',
-    exam.kind === '평가원'
-      ? '수능과 모의평가 해설은 EBS가 직접 쓴 글이라 통사랑에 옮겨 싣지 않고, EBSi 해설지로 바로 연결해 드려요.'
-      : '이 시험의 해설지는 글을 옮겨 오기 어려운 형식(스캔 그림 등)이라 EBSi 해설지로 연결해 드려요.');
+  const why = el('p', 'explain-why', linkReason(exam.kind));
   wrap.appendChild(why);
   return wrap;
 }

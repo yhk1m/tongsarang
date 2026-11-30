@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { imageFileNameOf } from '../core/questionKey.js';
+import { explanationOf, linkReason } from './Explanation.js';
 
 // ── 한글 폰트 캐시 ──
 let _fontCache = null;
@@ -62,7 +63,7 @@ function subjectLabel(questions) {
 }
 
 /**
- * Generate mock exam PDF (question sheet + answer sheet)
+ * Generate mock exam PDF (question sheet + answer sheet, 정답표 뒤에 해설)
  * @param {Array} questions - selected question objects with _subject field (and _bundle when it is a bundle)
  * @param {Function} onProgress - callback(done, total)
  */
@@ -70,11 +71,15 @@ export async function generateMockExamPDF(questions, onProgress) {
   const fontData = await loadFontData();
 
   const imageDataList = await processQuestionImages(questions, onProgress);
+  // 해설을 못 불러와도 문제지와 정답표는 만든다
+  const explanations = await Promise.all(
+    questions.map(q => explanationOf(q._subject, q).catch(() => null))
+  );
 
   const ts = fileTimestamp();
   const label = subjectLabel(questions);
   generateQuestionPDF(imageDataList, questions, `${ts}_${label}_문제지.pdf`, fontData);
-  generateAnswerPDF(questions, `${ts}_${label}_정답표.pdf`, fontData);
+  generateAnswerPDF(questions, `${ts}_${label}_정답표.pdf`, fontData, explanations);
 }
 
 /** 문항 그림을 번호 바꾸기, 묶음 자료 정리까지 마친 { dataUrl, width, height } 목록으로 */
@@ -456,7 +461,7 @@ function drawPageHeader(doc, pageNum) {
 /**
  * Generate the answer sheet PDF
  */
-function generateAnswerPDF(questions, fileName, fontData) {
+function generateAnswerPDF(questions, fileName, fontData, explanations = []) {
   const doc = new jsPDF('p', 'mm', 'a4');
   registerFont(doc, fontData);
 
@@ -547,5 +552,143 @@ function generateAnswerPDF(questions, fileName, fontData) {
   doc.setLineWidth(0.3);
   doc.rect(MARGIN, tableTop, PAGE_W - MARGIN * 2, y - tableTop);
 
+  if (explanations.some(Boolean)) drawExplanations(doc, questions, explanations, multiSubject);
+
   doc.save(fileName);
+}
+
+// ── 정답표 다음 쪽: 문항 해설 ──
+
+const HANJA = '㐀-鿿豈-﫿';
+const TAG_LINE = /^\[[가-힣\s]{1,10}\]/; // [출제의도], [오답풀이] 같은 꼬리표
+
+/**
+ * PDF 글꼴(나눔고딕)에는 한자가 없어 빈칸으로 찍힌다. 사단(四端)처럼 한자만 든 괄호는 통째로,
+ * 나머지 한자 글자는 빼고 싣는다. [理氣互發說] 처럼 대괄호로 시작해 꼬리표로 잘못 나뉜 줄은 앞 줄에 붙인다.
+ */
+function textForPdf(text) {
+  const onlyHanja = new RegExp(`\\s*[(（\\[]\\s*[${HANJA}·,\\s]+[)）\\]]`, 'g');
+  const anyHanja = new RegExp(`[${HANJA}]`, 'g');
+  const lines = [];
+  for (const raw of text.split('\n')) {
+    const t = raw.trim();
+    const line = t.replace(onlyHanja, '').replace(anyHanja, '').replace(/[ \t]{2,}/g, ' ').trim();
+    if (!line) continue;
+    if (lines.length && t.startsWith('[') && !TAG_LINE.test(t)) {
+      lines[lines.length - 1] += ' ' + line;
+    } else {
+      lines.push(line);
+    }
+  }
+  return lines.join('\n');
+}
+const EX_W = PAGE_W - MARGIN * 2;
+const EX_LINE = 5;       // 본문 줄 간격 (mm)
+const EX_BOTTOM = PAGE_H - MARGIN;
+
+/**
+ * 정답표 뒤에 새 쪽을 열어 문항마다 해설을 적는다.
+ * 학력평가는 교육청 해설 글, 수능과 모의평가(그리고 글을 못 뽑은 학력평가)는 EBSi 해설지 링크.
+ */
+function drawExplanations(doc, questions, explanations, multiSubject) {
+  doc.addPage();
+  let y = MARGIN + 10;
+  doc.setFont('NanumGothic', 'bold');
+  doc.setFontSize(16);
+  doc.setTextColor(30, 30, 31);
+  doc.text('해설', PAGE_W / 2, y, { align: 'center' });
+  y += 12;
+
+  const room = need => {
+    if (y + need > EX_BOTTOM) {
+      doc.addPage();
+      y = MARGIN + 6;
+    }
+  };
+
+  questions.forEach((q, i) => {
+    const ex = explanations[i];
+    // 제목 줄: 새 번호, 정답, 출처
+    room(EX_LINE * 3);
+    doc.setFillColor(245, 246, 248);
+    doc.rect(MARGIN, y - 4.5, EX_W, 7, 'F');
+    doc.setFont('NanumGothic', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(30, 30, 31);
+    doc.text(`${i + 1}번   정답 ${q.답}`, MARGIN + 2, y);
+    doc.setFont('NanumGothic', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(110, 110, 115);
+    const origin = `${multiSubject ? q._subject + ' ' : ''}${q.학년도} ${q.분류} ${q.번호}번`;
+    doc.text(origin, PAGE_W - MARGIN - 2, y, { align: 'right' });
+    y += EX_LINE + 2;
+
+    doc.setFontSize(9);
+    if (ex && ex.text) {
+      for (const raw of textForPdf(ex.text).split('\n')) {
+        const line = raw.trim();
+        if (line) drawParagraph(line);
+      }
+      doc.setFont('NanumGothic', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(110, 110, 115);
+      room(EX_LINE);
+      doc.text(`출처: ${ex.source || '시도 교육청'} 전국연합학력평가 해설`, MARGIN + 2, y);
+      y += EX_LINE;
+    } else if (ex && ex.url) {
+      room(EX_LINE * 2);
+      doc.setFont('NanumGothic', 'bold');
+      doc.setTextColor(25, 90, 200);
+      doc.textWithLink(`EBSi 해설지에서 ${Number(q.번호)}번 해설 보기`, MARGIN + 2, y, { url: ex.url });
+      y += EX_LINE;
+      doc.setFont('NanumGothic', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(110, 110, 115);
+      for (const l of doc.splitTextToSize(linkReason(ex.kind), EX_W - 4)) {
+        room(EX_LINE);
+        doc.text(l, MARGIN + 2, y);
+        y += EX_LINE - 0.8;
+      }
+    } else {
+      room(EX_LINE);
+      doc.setFont('NanumGothic', 'normal');
+      doc.setTextColor(110, 110, 115);
+      doc.text('이 문항은 해설 자료가 없어요.', MARGIN + 2, y);
+      y += EX_LINE;
+    }
+    y += 4;
+  });
+
+  /** 한 문단. [출제의도] 같은 꼬리표는 굵게 쓰고 그 뒤에 글을 이어 쓴다 */
+  function drawParagraph(line) {
+    const m = /^\[([^\]]+)\]\s*(.*)$/.exec(line);
+    let x = MARGIN + 2;
+    let rest = line;
+    let width = EX_W - 4;
+    doc.setTextColor(66, 66, 69);
+    if (m) {
+      const tag = `[${m[1]}] `;
+      doc.setFont('NanumGothic', 'bold');
+      room(EX_LINE);
+      doc.text(tag, x, y);
+      const tw = doc.getTextWidth(tag);
+      x += tw;
+      width -= tw;
+      rest = m[2];
+    }
+    doc.setFont('NanumGothic', 'normal');
+    if (!rest) { y += EX_LINE; return; }
+    // 첫 줄은 꼬리표 옆 남은 폭에, 다음 줄부터는 온 폭에
+    const first = doc.splitTextToSize(rest, width)[0];
+    room(EX_LINE);
+    doc.text(first, x, y);
+    y += EX_LINE;
+    const remain = rest.slice(first.length).trim();
+    if (!remain) return;
+    for (const l of doc.splitTextToSize(remain, EX_W - 4)) {
+      room(EX_LINE);
+      doc.text(l, MARGIN + 2, y);
+      y += EX_LINE;
+    }
+  }
 }
