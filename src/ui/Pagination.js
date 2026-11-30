@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 
 export class Pagination {
-  constructor(defaultSize = 100) {
+  constructor(defaultSize = 20) {
     this.currentPage = 1;
     this.totalItems = 0;
     this.pageSize = defaultSize;
@@ -28,17 +28,26 @@ export class Pagination {
     return data.slice(start, start + this.pageSize);
   }
 
-  render() {
+  /** 한 쪽에 보일 문항 수 고르기. 표 위(문항 수 옆)에 둔다 (2026-11-30, 아래보다 고르기 편하게) */
+  renderSizeSelect() {
     const sizes = [10, 20, 50, 100];
-    let sizeSelect = `<select class="page-size-select" aria-label="한 쪽에 보일 문항 수">`;
-    for (const s of sizes) {
-      sizeSelect += `<option value="${s}" ${s === this.pageSize ? 'selected' : ''}>${s}개씩</option>`;
-    }
-    sizeSelect += `</select>`;
+    return `<select class="page-size-select" aria-label="한 쪽에 보일 문항 수">${
+      sizes.map(s => `<option value="${s}" ${s === this.pageSize ? 'selected' : ''}>${s}개씩</option>`).join('')
+    }</select>`;
+  }
 
-    if (this.totalItems <= this.pageSize) {
-      return `<div class="pagination">${sizeSelect}</div>`;
-    }
+  bindSizeSelect(container, onChange) {
+    const sel = container.querySelector('.page-size-select');
+    if (!sel) return;
+    sel.addEventListener('change', () => {
+      this.setPageSize(parseInt(sel.value));
+      onChange();
+    });
+  }
+
+  /** 쪽 번호 단추 (한 쪽에 다 들어가면 아무것도 그리지 않는다) */
+  render() {
+    if (this.totalItems <= this.pageSize) return '';
 
     const pages = this.totalPages;
     let buttons = '';
@@ -68,20 +77,12 @@ export class Pagination {
     // Next
     buttons += `<button class="page-btn" data-page="next" aria-label="다음 쪽" ${this.currentPage === pages ? 'disabled' : ''}>${icon.chevronRight()}</button>`;
 
-    return `<div class="pagination">${sizeSelect}${buttons}</div>`;
+    return `<div class="pagination">${buttons}</div>`;
   }
 
   bind(container, onPageChange) {
     const pag = container.querySelector('.pagination');
     if (!pag) return;
-
-    const sizeSelect = pag.querySelector('.page-size-select');
-    if (sizeSelect) {
-      sizeSelect.addEventListener('change', () => {
-        this.setPageSize(parseInt(sizeSelect.value));
-        onPageChange();
-      });
-    }
 
     pag.addEventListener('click', e => {
       const btn = e.target.closest('.page-btn');

@@ -6,9 +6,12 @@ export function renderStatsBar() {
         전체 <strong id="totalCount" class="num">-</strong>문항 중
         <strong id="resultCount" class="num">0</strong>문항을 보고 있어요
       </p>
-      <span class="geotester-stat" id="geoTesterStat" style="display:none">
-        GeoTester에 올린 문항 <strong id="geoTesterCount" class="num">-</strong>개
-      </span>
+      <div class="table-header-side">
+        <span class="geotester-stat" id="geoTesterStat" style="display:none">
+          GeoTester에 올린 문항 <strong id="geoTesterCount" class="num">-</strong>개
+        </span>
+        <div id="pageSizeContainer"></div>
+      </div>
     </div>
   `;
 }

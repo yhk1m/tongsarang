@@ -309,5 +309,12 @@ export class App {
     const pagContainer = document.getElementById('paginationContainer');
     pagContainer.innerHTML = this.pagination.render();
     this.pagination.bind(pagContainer, () => this.renderData());
+
+    // 「20개씩」 고르기는 표 위에 둔다
+    const sizeContainer = document.getElementById('pageSizeContainer');
+    if (sizeContainer && !sizeContainer.firstChild) {
+      sizeContainer.innerHTML = this.pagination.renderSizeSelect();
+      this.pagination.bindSizeSelect(sizeContainer, () => this.renderData());
+    }
   }
 }

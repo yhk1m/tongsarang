@@ -24,6 +24,12 @@
   font-weight: var(--fw-semibold);
 }
 
+.table-header-side {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+}
 .geotester-stat {
   font-size: var(--fs-small);
   color: var(--text-muted);
