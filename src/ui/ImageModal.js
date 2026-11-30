@@ -1,8 +1,14 @@
-import { imageFileName } from '../core/questionKey.js';
+import { imageFileName, keyOf } from '../core/questionKey.js';
+import { favoriteButtonHtml } from './favoriteButton.js';
 import { icon } from './icons.js';
 import { buildExplanation } from './Explanation.js';
 
 let _showToken = 0;
+let _favorites = null; // { keyFor(subject, key), hasKey(key), toggle(key) }
+
+export function setFavoriteContext(fav) {
+  _favorites = fav;
+}
 
 // 탐색 상태
 let _navSubject = '';
@@ -86,7 +92,14 @@ function _showCurrent(subject, year, category, number, grade) {
     body.appendChild(imgEl);
     const info = document.createElement('div');
     info.className = 'modal-info';
-    info.textContent = label + counter;
+    const text = document.createElement('span');
+    text.textContent = label + counter;
+    info.appendChild(text);
+    if (_favorites) {
+      const favKey = _favorites.keyFor(subject, keyOf(year, category, number, grade));
+      info.insertAdjacentHTML('afterbegin', favoriteButtonHtml(favKey, _favorites.hasKey(favKey), 'btn-fav-modal'));
+      info.querySelector('.btn-fav').addEventListener('click', e => _favorites.toggle(e.currentTarget.dataset.favKey));
+    }
     body.appendChild(info);
     document.getElementById('modalContent').scrollTop = 0;
     // 해설 칸 (자료가 늦게 와도 그사이 다른 문제로 넘어갔으면 붙이지 않는다)

@@ -81,6 +81,10 @@
   text-align: center;
   white-space: pre;
 }
+/* 문제 창의 즐겨찾기 별 (어두운 바탕) */
+.modal-info .btn-fav { color: #c4c9d2; }
+.modal-info .btn-fav:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.modal-info .btn-fav[aria-pressed="true"] { color: #fff; }
 
 .modal-loading {
   color: #e4e7ec;

@@ -1,6 +1,7 @@
 // FilterManager: 필터 적용, 키워드 검색, 정렬 로직
 
 import { isGeoTesterLoaded } from './DataManager.js';
+import { questionKey } from './questionKey.js';
 
 export class FilterManager {
   constructor() {
@@ -10,6 +11,9 @@ export class FilterManager {
 
   applyFilters(data, filters, linkerStore, subject) {
     return data.filter(item => {
+      // 즐겨찾기만 보기 (onlyKeys: 남길 문항 키의 Set)
+      if (filters.onlyKeys && !filters.onlyKeys.has(questionKey(item))) return false;
+
       // 학년도
       if (filters.학년도 && String(item.학년도) !== String(filters.학년도)) return false;
 

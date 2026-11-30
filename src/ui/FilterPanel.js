@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { FAVORITE_NOTE } from './favoriteButton.js';
 
 export function renderFilterPanel() {
   return `
@@ -58,6 +59,13 @@ export function renderFilterPanel() {
             </div>
           </div>
         </div>
+        <div class="filter-group filter-group-wide filter-group-check">
+          <label class="filter-check" for="favoriteOnly">
+            <input type="checkbox" id="favoriteOnly">
+            <span>즐겨찾기만 보기 (<span class="num" id="favoriteCount">0</span>문항)</span>
+          </label>
+          <span class="filter-help">${FAVORITE_NOTE}</span>
+        </div>
         <div class="filter-group filter-group-action">
           <button type="button" class="btn btn-ghost" id="btnResetFilter">${icon.reset()}조건 지우기</button>
         </div>
@@ -113,7 +121,8 @@ export function getFilterValues() {
     난이도: document.getElementById('filterDifficulty').value,
     GeoTester: document.getElementById('filterGeoTester').value,
     정답률범위: Array.from(accChecked).map(cb => cb.value),
-    키워드: document.getElementById('searchKeyword').value
+    키워드: document.getElementById('searchKeyword').value,
+    즐겨찾기만: document.getElementById('favoriteOnly').checked
   };
 }
 
@@ -127,6 +136,7 @@ export function resetFilterValues() {
   document.getElementById('filterGeoTester').value = '';
   document.getElementById('searchKeyword').value = '';
   document.querySelectorAll('#filterAccuracyGroup input').forEach(cb => cb.checked = false);
+  document.getElementById('favoriteOnly').checked = false;
   updateAccuracyText();
   updateFilterCount();
 }
@@ -151,6 +161,7 @@ export function bindFilterEvents({ onApply: apply, onReset: reset, onChapterChan
   // 고르는 즉시 결과에 반영한다
   ['filterYear', 'filterGrade', 'filterCategory', 'filterSubChapter', 'filterDifficulty', 'filterGeoTester']
     .forEach(id => document.getElementById(id).addEventListener('change', onApply));
+  document.getElementById('favoriteOnly').addEventListener('change', onApply);
   document.getElementById('filterChapter').addEventListener('change', () => {
     onChapterChange();
     onApply();
@@ -200,6 +211,7 @@ export function updateFilterCount() {
   const ids = ['filterYear', 'filterGrade', 'filterCategory', 'filterChapter', 'filterSubChapter', 'filterDifficulty', 'filterGeoTester'];
   let n = ids.filter(id => document.getElementById(id)?.value).length;
   if (document.querySelector('#filterAccuracyGroup input:checked')) n++;
+  if (document.getElementById('favoriteOnly')?.checked) n++;
   const el = document.getElementById('filterCount');
   if (!el) return;
   el.hidden = n === 0;
@@ -250,4 +262,10 @@ export function updateSubChapterOptions(allData, selectedChapter, linkerStore, s
 
   items.forEach(v => sel.add(new Option(v, v)));
   sel.value = '';
+}
+
+/** 「즐겨찾기만 보기」 옆 문항 수 */
+export function updateFavoriteCount(n) {
+  const el = document.getElementById('favoriteCount');
+  if (el) el.textContent = String(n);
 }

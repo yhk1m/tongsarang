@@ -184,3 +184,16 @@
   .filter-group-wide { grid-column: span 2; }
   .filter-group-action { grid-column: span 2; }
 }
+
+/* 즐겨찾기만 보기 */
+.filter-group-check { align-self: end; }
+.filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--field-h);
+  color: var(--text-strong) !important;
+  font-size: var(--fs-small) !important;
+  cursor: pointer;
+}
+.filter-help { display: block; color: var(--text-muted); font-size: var(--fs-caption); }

@@ -260,6 +260,29 @@ body { min-height: 100vh; }
 .btn-ghost:hover:not(:disabled) { background: var(--ctl-weak); }
 .btn-ghost:disabled { background: transparent; }
 
+/* 즐겨찾기 별: 누르면 채운 별 */
+.btn-fav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--btn-h-s);
+  height: var(--btn-h-s);
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text-muted);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), scale var(--dur-fast) var(--ease);
+}
+.btn-fav:hover { background: var(--ctl-weak); color: var(--text-strong); }
+.btn-fav:active { scale: 0.92; }
+.btn-fav[aria-pressed="true"] { color: var(--text-strong); }
+.btn-fav[aria-pressed="true"] .icon { fill: currentColor; }
+.btn-fav-modal { margin-right: var(--sp-2); }
+
 /* 표 안 문제 보기 */
 .btn-view {
   display: inline-flex;

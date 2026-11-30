@@ -1,16 +1,18 @@
 import { renderHeader, renderFooter } from './Header.js';
 import { renderSubjectNav, renderSubjectMenuButton, renderSubjectSheet, bindSubjectNav, setActiveSubject } from './SubjectNav.js';
-import { renderFilterPanel, populateFilterOptions, bindFilterEvents, getFilterValues, resetFilterValues, updateSubChapterOptions, setGeoTesterFilterVisible, setGradeFilterVisible } from './FilterPanel.js';
+import { renderFilterPanel, populateFilterOptions, bindFilterEvents, getFilterValues, resetFilterValues, updateSubChapterOptions, setGeoTesterFilterVisible, setGradeFilterVisible, updateFavoriteCount } from './FilterPanel.js';
+import { FavoriteStore } from '../core/FavoriteStore.js';
+import { syncFavoriteButtons } from './favoriteButton.js';
 import { renderStatsBar, updateStats, updateResultCount } from './StatsBar.js';
 import { renderTableShell, renderTableRows, showLoading, bindTableEvents, updateSortIndicators, GEOTESTER_SUBJECTS, columnCount } from './DataTable.js';
-import { renderModal, bindModalEvents, showImage, setNavList } from './ImageModal.js';
+import { renderModal, bindModalEvents, showImage, setNavList, setFavoriteContext } from './ImageModal.js';
 import { renderMockExamModal, bindMockExamEvents, openMockExam } from './MockExamModal.js';
 import { renderLinkerModal, bindLinkerEvents, openLinkerForItem } from './LinkerModal.js';
 import { renderReportModal, bindReportEvents, openReport } from './ReportModal.js';
 import { Pagination } from './Pagination.js';
 import { DataManager } from '../core/DataManager.js';
 import { FilterManager } from '../core/FilterManager.js';
-import { findQuestion, keyOf, GRADED_SUBJECTS } from '../core/questionKey.js';
+import { findQuestion, keyOf, questionKey, GRADED_SUBJECTS } from '../core/questionKey.js';
 import { LinkerStore } from '../core/LinkerStore.js';
 import { EditStore } from '../core/EditStore.js';
 import { renderDevToolbar, bindDevToolbarEvents, updateDevEditCount } from './DevToolbar.js';
@@ -33,12 +35,41 @@ export class App {
     this.allData = [];
     this.filteredData = [];
     this.adminMode = false;
+    this.favoriteStore = new FavoriteStore('tongsarang_favorites');
+    // 즐겨찾기 키는 과목까지 붙여 과목끼리 섞이지 않게 한다
+    this.favorites = {
+      keyFor: (subject, qKey) => `${subject}|${qKey}`,
+      keyOf: item => `${this.currentSubject}|${questionKey(item)}`,
+      has: item => this.favoriteStore.has(this.favorites.keyOf(item)),
+      hasKey: key => this.favoriteStore.has(key),
+      toggle: key => this.favoriteStore.toggle(key)
+    };
+  }
+
+  /** 지금 과목의 즐겨찾기 문항 키(questionKey) */
+  _favoriteQuestionKeys() {
+    const prefix = `${this.currentSubject}|`;
+    return new Set([...this.favoriteStore.keys].filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length)));
+  }
+
+  _onFavoriteChange(key, on) {
+    syncFavoriteButtons(key, on);
+    updateFavoriteCount(this._favoriteQuestionKeys().size);
+    // 즐겨찾기만 보는 중에 표에서 별을 끄면 목록에서도 뺀다 (문제 창에서 끈 것은 다음에 조건을 바꿀 때)
+    if (!on && getFilterValues().즐겨찾기만 && document.getElementById('imageModal').style.display !== 'block') {
+      const page = this.pagination.currentPage;
+      this.applyFilters();
+      this.pagination.currentPage = Math.min(page, this.pagination.totalPages);
+      this.renderData();
+    }
   }
 
   async init() {
     this._checkAdminMode();
     this.render();
     this.bindEvents();
+    setFavoriteContext(this.favorites);
+    this.favoriteStore.onChange((key, on) => this._onFavoriteChange(key, on));
     await this.linkerStore.loadDefaults();
     await this.loadSubject(this.currentSubject);
     trackVisit();
@@ -133,7 +164,8 @@ export class App {
       } : null,
       onResetField: this.adminMode ? (ref, field) => {
         this._handleResetField(ref, field);
-      } : null
+      } : null,
+      onToggleFavorite: key => this.favoriteStore.toggle(key)
     });
   }
 
@@ -264,6 +296,7 @@ export class App {
 
   applyFilters() {
     const filters = getFilterValues();
+    if (filters.즐겨찾기만) filters.onlyKeys = this._favoriteQuestionKeys();
     this.filteredData = this.fm.applyFilters(this.allData, filters, this.linkerStore, this.currentSubject);
     this.pagination.reset(this.filteredData.length);
     this.renderData();
@@ -298,7 +331,8 @@ export class App {
     const sorted = this.fm.applySorting(this.filteredData);
     const pageData = this.pagination.getPageData(sorted);
 
-    renderTableRows(pageData, this.currentSubject, this.linkerStore, this.adminMode, this.editStore);
+    renderTableRows(pageData, this.currentSubject, this.linkerStore, this.adminMode, this.editStore, this.favorites);
+    updateFavoriteCount(this._favoriteQuestionKeys().size);
     updateResultCount(this.filteredData.length);
 
     if (this.adminMode) {

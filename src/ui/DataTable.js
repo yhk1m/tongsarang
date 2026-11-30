@@ -1,6 +1,7 @@
 import { isGeoTesterLoaded } from '../core/DataManager.js';
 import { ACHIEVEMENT_STANDARDS } from '../data/achievementStandards.js';
 import { GRADED_SUBJECTS, keyOf } from '../core/questionKey.js';
+import { favoriteButtonHtml } from './favoriteButton.js';
 import { icon } from './icons.js';
 
 const GEOTESTER_SUBJECTS = new Set(['한국지리', '세계지리', '통합사회']);
@@ -35,7 +36,7 @@ export function renderTableShell(subject) {
             <th>문항 내용</th>
             <th class="sortable" data-sort="정답률" aria-sort="none"><button type="button" class="th-sort">정답률(%)${icon.sort(14)}</button></th>
             <th>난이도</th>
-            <th>문제</th>
+            <th class="view-col">문제</th>
             ${showGeo ? '<th>GeoTester</th>' : ''}
           </tr>
         </thead>
@@ -50,7 +51,7 @@ export function renderTableShell(subject) {
   `;
 }
 
-export function renderTableRows(data, currentSubject, linkerStore, devMode, editStore) {
+export function renderTableRows(data, currentSubject, linkerStore, devMode, editStore, favorites) {
   const tbody = document.getElementById('tableBody');
   const showGeo = GEOTESTER_SUBJECTS.has(currentSubject);
   const showGrade = GRADED_SUBJECTS.has(currentSubject);
@@ -112,7 +113,7 @@ export function renderTableRows(data, currentSubject, linkerStore, devMode, edit
         <td class="cell-expandable${contentEdited ? ' cell-edited' : ''}" data-edit-key="${editKey}_문항내용"><div class="cell-text">${safeContent}</div>${contentEditBtn}${contentResetBtn}<button class="btn-expand">더보기</button></td>
         <td class="num ${getAccuracyClass(item.정답률)}">${escapeHtml(String(item.정답률))}</td>
         <td class="${getDifficultyClass(item.난이도)}">${escapeHtml(item.난이도)}</td>
-        <td><button class="btn-view" ${rowAttrs} aria-label="${safeYear} ${safeCat} ${safeNum}번 문제 보기">${icon.image()}보기</button></td>
+        <td class="view-cell">${favorites ? favoriteButtonHtml(favorites.keyOf(item), favorites.has(item)) : ''}<button class="btn-view" ${rowAttrs} aria-label="${safeYear} ${safeCat} ${safeNum}번 문제 보기">${icon.image()}보기</button></td>
         ${showGeo ? `<td>${getGeoTesterBadge(item)}</td>` : ''}
       </tr>
     `;
@@ -154,7 +155,7 @@ function refOf(el) {
   };
 }
 
-export function bindTableEvents({ onSort, onViewQuestion, onEditField, onEditStandard, onResetField }) {
+export function bindTableEvents({ onSort, onViewQuestion, onEditField, onEditStandard, onResetField, onToggleFavorite }) {
   document.querySelector('#dataTable thead').addEventListener('click', e => {
     const th = e.target.closest('th.sortable');
     if (th) onSort(th.dataset.sort);
@@ -186,6 +187,12 @@ export function bindTableEvents({ onSort, onViewQuestion, onEditField, onEditSta
         onEditStandard(refOf(stdEditBtn));
         return;
       }
+    }
+
+    const favBtn = e.target.closest('.btn-fav');
+    if (favBtn) {
+      if (onToggleFavorite) onToggleFavorite(favBtn.dataset.favKey);
+      return;
     }
 
     const btn = e.target.closest('.btn-view');
