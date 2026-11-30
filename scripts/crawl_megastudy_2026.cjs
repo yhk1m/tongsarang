@@ -32,6 +32,14 @@ const G3_EXAMS = [
   { seq: 363, month: '10', moc: false },  // 2026.10.20 학평
   { seq: 364, month: '11', moc: true },   // 2026.11.19 수능 → 2027학년도 (이름 없음, EBSi 해설지 정답·3점 위치로 확인)
 ];
+// 처음 넣을 때 빠졌던 옛 시험 (2026-11-30 채움). 학년도와 분류를 직접 적는다.
+// 이미 들어 있는 과목은 hasExam 으로 건너뛴다.
+const BACKFILL_EXAMS = [
+  { seq: 263, 학년도: '2020', 분류: '4월' },   // 2020.05.21 시행 고3 4월 학평(경기)
+  { seq: 274, 학년도: '2021', 분류: '수능' },  // 2020.12.03 시행 2021학년도 수능
+  { seq: 334, 학년도: '2025', 분류: '수능' },  // 2024.11.14 시행 2025학년도 수능
+];
+
 // 통합사회 학평. 시행 순서대로 적는다 (최신이 데이터 앞에 오도록 역순으로 처리한다).
 const ISS_EXAMS = [
   { seq: 350, month: '03', grade: '고1' },
@@ -146,9 +154,14 @@ for (const [subject, cfg] of Object.entries(SUBJECTS)) {
   const newRows = [];
 
   // 최신 시험이 앞에 오도록 시행 역순으로 만든다.
-  for (const ex of [...G3_EXAMS].reverse()) {
-    const 학년도 = schoolYear(ex.moc);
-    const 분류 = category(ex.month, ex.moc, cfg.catStyle);
+  const exams = [
+    ...[...G3_EXAMS].reverse().map(ex => ({
+      seq: ex.seq, 학년도: schoolYear(ex.moc), 분류: category(ex.month, ex.moc, cfg.catStyle),
+    })),
+    ...BACKFILL_EXAMS,
+  ];
+  for (const ex of exams) {
+    const { 학년도, 분류 } = ex;
     const { title, rows } = fetchRates(ex.seq, cfg.tab, cfg.subCd);
     if (rows.length === 0) {
       console.log(`  ! ${subject} ${학년도} ${분류}: 데이터 없음 (${title})`);

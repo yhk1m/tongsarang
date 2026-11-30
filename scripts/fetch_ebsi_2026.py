@@ -12,6 +12,8 @@ Usage:
     python scripts/fetch_ebsi_2026.py --months 09 --only 한국지리,통합사회_고2 --quality 80
         # 9월 시험만, 지정 과목만. 이후 추가분은 JPEG q80으로 저장한다
         # (2026-08-17 이후 기존 이미지가 전부 q80으로 재인코딩됐다)
+    python scripts/fetch_ebsi_2026.py --year 2020 --months 12 --only 경제
+        # 옛 시험 채우기 (2020.12.03 수능 → 2021학년도 수능)
 """
 import os
 import re
@@ -235,9 +237,12 @@ def main():
     ap.add_argument('--months', help='EBSi 시행 월 (쉼표 구분, 기본 03,05,06,07)')
     ap.add_argument('--only', help='과목 키 (쉼표 구분, 기본 전체)')
     ap.add_argument('--quality', type=int, default=92, help='JPEG 품질 (기본 92)')
+    ap.add_argument('--year', help='EBSi 시행 연도 (기본 2026). 빠진 옛 시험을 채울 때 쓴다')
     args = ap.parse_args()
 
-    global MONTHS
+    global MONTHS, EBS_YEAR
+    if args.year:
+        EBS_YEAR = args.year
     if args.months:
         MONTHS = [m.zfill(2) for m in args.months.split(',')]
     only = set(args.only.split(',')) if args.only else None
