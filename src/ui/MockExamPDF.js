@@ -480,18 +480,13 @@ function generateQuestionPDF(imageDataList, questions, fileName, fontData) {
  * Draw page header
  */
 function drawPageHeader(doc, pageNum) {
-  // 왼쪽 위: 사이트 QR 과 주소
+  // 왼쪽 위는 사이트 주소, 오른쪽 위는 QR. 주소 글자 기준선을 QR 아래 끝에 맞춘다
   const qrSize = 9;
-  let textX = MARGIN;
-  if (_qrData) {
-    doc.addImage(_qrData, 'PNG', MARGIN, MARGIN - 0.5, qrSize, qrSize);
-    textX = MARGIN + qrSize + 2.5;
-  }
+  if (_qrData) doc.addImage(_qrData, 'PNG', PAGE_W - MARGIN - qrSize, MARGIN - 0.5, qrSize, qrSize);
   doc.setFont('NanumGothic', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(30, 30, 31);
-  // 글자 기준선을 QR 아래 끝에 맞춘다
-  doc.text(SITE_URL_TEXT, textX, _qrData ? MARGIN - 0.5 + qrSize : MARGIN + 6);
+  doc.text(SITE_URL_TEXT, MARGIN, _qrData ? MARGIN - 0.5 + qrSize : MARGIN + 6);
 
   doc.setFont('NanumGothic', 'normal');
   doc.setFontSize(9);
