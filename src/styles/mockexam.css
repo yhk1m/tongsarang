@@ -364,24 +364,22 @@
   object-position: top;
 }
 
-/* 순서 바꾸기: 그림 아래 ‹ n번 › 단추, 끌어서 옮기기 */
-.me-preview-header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); }
-.me-preview-header span { flex: 1 1 auto; }
-.me-preview-reset { min-height: 28px; padding: 0 var(--sp-2); font-size: var(--fs-caption); gap: 4px; }
-.me-preview-item { cursor: grab; }
+/* 순서 바꾸기: 카드를 끌거나 아래 화살표로 (임고잉과 같음) */
+.me-preview-header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.me-preview-item { cursor: grab; position: relative; }
 .me-preview-item.dragging { opacity: 0.4; }
 .me-preview-item.drop-before { box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
 .me-preview-item.drop-after { box-shadow: inset -3px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
-.me-preview-move {
+.me-preview-order {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 2px;
-  font-size: var(--fs-caption);
-  color: var(--text-strong);
   box-shadow: 0 -1px 0 var(--line);
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
 }
-.me-preview-step {
+.me-preview-move {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -390,11 +388,24 @@
   border: 0;
   border-radius: 6px;
   background: none;
-  color: var(--icon-muted);
+  color: var(--text-muted);
   cursor: pointer;
 }
-.me-preview-step:hover:not(:disabled) { background: var(--fill-subtle); color: var(--text-strong); }
-.me-preview-step:disabled { opacity: 0.3; cursor: default; }
+.me-preview-move:hover:not(:disabled) { background: var(--fill-subtle); color: var(--text-strong); }
+.me-preview-move:disabled { opacity: 0.3; cursor: default; }
+.me-preview-sort {
+  flex-shrink: 0;
+  padding: 4px var(--sp-2);
+  border: 0;
+  border-radius: 6px;
+  background: var(--ctl-weak);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.me-preview-sort:hover { background: var(--ctl-weak-press); }
 
 /* 쪽 넘기기 */
 .me-pagination {

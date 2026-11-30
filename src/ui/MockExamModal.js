@@ -41,9 +41,7 @@ function rank(list, v) {
 // 문항 전체(과목 11개)와 고른 문항은 창을 닫아도 남겨 둔다
 let ALL = [];
 let SUBJECTS = [];
-const checked = new Set(); // ALL 의 _idx
-// 사용자가 바꾼 문항 순서 (ALL 의 _idx). null 이면 원래 순서(시험 최신순, 번호순)
-let customOrder = null;
+const checked = new Set(); // ALL 의 _idx. 넣은 순서가 곧 PDF 순서다 (Set 은 넣은 순서를 지킨다)
 
 let state = {
   subject: '',   // '' = 모든 과목
@@ -419,30 +417,50 @@ function getQuestionImageUrl(q) {
   return `${import.meta.env.BASE_URL}images/${encodeURIComponent(q._subject)}/${fileName}.jpg`;
 }
 
-/** PDF 에 들어갈 순서. 순서를 바꿨으면 그 순서대로, 그 뒤에 새로 고른 문항은 원래 순서로 뒤에 붙인다 */
+/** 고른 문항을 PDF에 들어갈 순서대로 (임고잉과 같은 방식) */
 function pickedSorted() {
-  const sorted = [...checked].sort((a, b) => a - b);
-  if (!customOrder) return sorted.map(i => ALL[i]);
-  const kept = customOrder.filter(i => checked.has(i));
-  const keptSet = new Set(kept);
-  return [...kept, ...sorted.filter(i => !keptSet.has(i))].map(i => ALL[i]);
+  return [...checked].map(i => ALL[i]);
 }
 
-/** 고른 문항 하나를 to 자리(0부터)로 옮긴다 */
-function moveTo(idx, to) {
-  const list = pickedSorted().map(q => q._idx);
-  const from = list.indexOf(idx);
-  if (from < 0) return;
-  list.splice(from, 1);
-  list.splice(Math.max(0, Math.min(to, list.length)), 0, idx);
-  const original = [...checked].sort((a, b) => a - b);
-  customOrder = list.join() === original.join() ? null : list;
-  refreshSelection();
-}
-
-function clearPicked() {
+/** 고른 문항 순서를 통째로 바꾼다 */
+function setOrder(idxs) {
   checked.clear();
-  customOrder = null;
+  idxs.forEach(i => checked.add(i));
+}
+
+/** 자료 순서(과목, 시험 최신순, 번호순)와 같은지 */
+function isNaturalOrder() {
+  const list = [...checked];
+  return list.every((v, i) => i === 0 || list[i - 1] < v);
+}
+
+/** 고른 문항 하나를 앞(-1)이나 뒤(+1)로 한 칸 옮긴다 */
+function moveBy(idx, dir) {
+  const list = [...checked];
+  const i = list.indexOf(idx);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  setOrder(list);
+}
+
+/** 끌어 놓기: from 문항을 to 문항 자리로 (to 앞이나 뒤) */
+function moveTo(from, to, after) {
+  if (from === to) return;
+  const list = [...checked].filter(i => i !== from);
+  const k = list.indexOf(to);
+  if (k < 0) return;
+  list.splice(after ? k + 1 : k, 0, from);
+  setOrder(list);
+}
+
+/** 순서만 바뀌었을 때: 미리보기만 다시 그리고 가로 스크롤은 그대로 */
+function rerenderPreview() {
+  const list = document.querySelector('#mePreview .me-preview-list');
+  const x = list ? list.scrollLeft : 0;
+  renderPreview();
+  const next = document.querySelector('#mePreview .me-preview-list');
+  if (next) next.scrollLeft = x;
 }
 
 function renderPreview() {
@@ -460,8 +478,9 @@ function renderPreview() {
     return '';
   };
   container.innerHTML = `
-    <div class="me-preview-header">고른 문항 ${items.length}개 <span>PDF에 이 순서로 들어가요. 화살표를 누르거나 그림을 끌어서 순서를 바꿀 수 있어요</span>
-      ${customOrder ? `<button type="button" class="btn btn-ghost me-preview-reset" id="meOrderReset">${icon.reset(14)}원래 순서로</button>` : ''}
+    <div class="me-preview-header">
+      <div>고른 문항 ${items.length}개 <span>PDF에 이 순서로 들어가요. 끌거나 화살표로 순서를 바꿀 수 있어요.</span></div>
+      ${items.length > 1 && !isNaturalOrder() ? `<button type="button" class="me-preview-sort" id="meSortNatural">자료 순서로 정렬</button>` : ''}
     </div>
     <div class="me-preview-list">
       ${items.map((q, i) => {
@@ -473,10 +492,10 @@ function renderPreview() {
           </div>
           ${note(q, i) ? `<div class="me-preview-note">${note(q, i)}</div>` : ''}
           <img src="${getQuestionImageUrl(q)}" alt="${escHtml(label)}" loading="lazy" draggable="false">
-          <div class="me-preview-move">
-            <button type="button" class="me-preview-step" data-idx="${q._idx}" data-to="${i - 1}" aria-label="${i + 1}번을 앞으로" ${i === 0 ? 'disabled' : ''}>${icon.chevronLeft(14)}</button>
-            <span class="num">${i + 1}번</span>
-            <button type="button" class="me-preview-step" data-idx="${q._idx}" data-to="${i + 1}" aria-label="${i + 1}번을 뒤로" ${i === items.length - 1 ? 'disabled' : ''}>${icon.chevronRight(14)}</button>
+          <div class="me-preview-order">
+            <button type="button" class="me-preview-move" data-idx="${q._idx}" data-dir="-1" aria-label="${escHtml(label)} 앞으로" ${i === 0 ? 'disabled' : ''}>${icon.chevronLeft(14)}</button>
+            <span class="num">${i + 1}</span>
+            <button type="button" class="me-preview-move" data-idx="${q._idx}" data-dir="1" aria-label="${escHtml(label)} 뒤로" ${i === items.length - 1 ? 'disabled' : ''}>${icon.chevronRight(14)}</button>
           </div>
         </div>`;
       }).join('')}
@@ -572,7 +591,7 @@ function bindPickerEvents() {
     footer.dataset.bound = '1';
     footer.addEventListener('click', e => {
       if (e.target.closest('#meClearAll')) {
-        clearPicked();
+        checked.clear();
         refreshSelection();
       } else if (e.target.closest('#meGenPDF')) {
         if (checked.size > 0) startPDFGeneration(pickedSorted());
@@ -580,14 +599,15 @@ function bindPickerEvents() {
     });
     const preview = document.getElementById('mePreview');
     preview.addEventListener('click', e => {
-      if (e.target.closest('#meOrderReset')) {
-        customOrder = null;
-        refreshSelection();
+      const move = e.target.closest('.me-preview-move');
+      if (move) {
+        moveBy(Number(move.dataset.idx), Number(move.dataset.dir));
+        rerenderPreview();
         return;
       }
-      const step = e.target.closest('.me-preview-step');
-      if (step) {
-        moveTo(Number(step.dataset.idx), Number(step.dataset.to));
+      if (e.target.closest('#meSortNatural')) {
+        setOrder([...checked].sort((a, b) => a - b));
+        rerenderPreview();
         return;
       }
       const btn = e.target.closest('.me-preview-remove');
@@ -596,47 +616,40 @@ function bindPickerEvents() {
       refreshSelection();
     });
 
-    // 끌어서 옮기기: 놓은 그림의 가운데보다 왼쪽이면 그 앞, 오른쪽이면 그 뒤로
+    // 끌어서 순서 바꾸기: 놓을 카드의 왼쪽 반이면 그 앞, 오른쪽 반이면 그 뒤
     let dragIdx = null;
-    const dropSpot = e => {
-      const item = e.target.closest('.me-preview-item');
-      if (!item) return null;
-      const r = item.getBoundingClientRect();
-      const pos = [...item.parentNode.children].indexOf(item);
-      return { item, pos, after: e.clientX >= r.left + r.width / 2 };
-    };
-    const clearMarks = () => preview.querySelectorAll('.drop-before, .drop-after, .dragging')
-      .forEach(el => el.classList.remove('drop-before', 'drop-after', 'dragging'));
+    const clearMarks = () => preview.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
     preview.addEventListener('dragstart', e => {
       const item = e.target.closest('.me-preview-item');
       if (!item) return;
       dragIdx = Number(item.dataset.idx);
       item.classList.add('dragging');
       e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', String(dragIdx));
+      e.dataTransfer.setData('text/plain', item.dataset.idx);
     });
     preview.addEventListener('dragover', e => {
-      if (dragIdx === null) return;
-      const spot = dropSpot(e);
-      if (!spot) return;
+      const item = e.target.closest('.me-preview-item');
+      if (dragIdx === null || !item) return;
       e.preventDefault();
-      preview.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
-      spot.item.classList.add(spot.after ? 'drop-after' : 'drop-before');
+      const rect = item.getBoundingClientRect();
+      const after = e.clientX > rect.left + rect.width / 2;
+      clearMarks();
+      if (Number(item.dataset.idx) !== dragIdx) item.classList.add(after ? 'drop-after' : 'drop-before');
     });
     preview.addEventListener('drop', e => {
-      if (dragIdx === null) return;
+      const item = e.target.closest('.me-preview-item');
+      if (dragIdx === null || !item) return;
       e.preventDefault();
-      const spot = dropSpot(e);
-      const idx = dragIdx;
+      const rect = item.getBoundingClientRect();
+      moveTo(dragIdx, Number(item.dataset.idx), e.clientX > rect.left + rect.width / 2);
+      dragIdx = null;
+      rerenderPreview();
+    });
+    preview.addEventListener('dragend', () => {
       dragIdx = null;
       clearMarks();
-      if (!spot) return;
-      // 놓을 자리(빼내기 전 기준)를 빼낸 뒤 자리로 바꾼다
-      const from = pickedSorted().findIndex(q => q._idx === idx);
-      const to = spot.pos + (spot.after ? 1 : 0);
-      moveTo(idx, to > from ? to - 1 : to);
+      preview.querySelector('.dragging')?.classList.remove('dragging');
     });
-    preview.addEventListener('dragend', () => { dragIdx = null; clearMarks(); });
   }
 }
 
@@ -658,7 +671,7 @@ async function startPDFGeneration(questions) {
       if (bar) bar.style.width = `${Math.round((done / total) * 100)}%`;
     });
     // 다 만들었으면 고른 문항을 비우고 닫는다
-    clearPicked();
+    checked.clear();
     closeMockExam();
   } catch (err) {
     body.innerHTML = `<div class="me-no-data"><strong>PDF를 만들지 못했어요</strong><span>고른 문항은 그대로 있어요. 문항 고르기로 돌아가 다시 만들어 주세요.</span><small>${escHtml(err.message)}</small><button type="button" class="btn btn-secondary" id="meBackToPicker">문항 고르기로 돌아가기</button></div>`;
