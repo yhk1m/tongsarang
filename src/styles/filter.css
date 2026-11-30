@@ -81,7 +81,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: var(--sp-3);
-  align-items: end;
+  align-items: start;
 }
 
 .filter-group {
@@ -94,7 +94,7 @@
 
 .filter-group-wide { grid-column: span 2; }
 
-.filter-group-action { align-items: flex-start; }
+.filter-group-action { align-items: flex-start; padding-top: var(--filter-label-h, 21px); }
 
 .filter-group label,
 .filter-label {
@@ -186,7 +186,8 @@
 }
 
 /* 즐겨찾기만 보기 */
-.filter-group-check { align-self: end; }
+/* 체크 칸은 옆 선택 상자와 같은 높이에서 시작한다 (안내 글 길이가 달라도 줄이 맞게) */
+.filter-group-check { align-self: start; padding-top: var(--filter-label-h, 21px); }
 .filter-check {
   display: inline-flex;
   align-items: center;
