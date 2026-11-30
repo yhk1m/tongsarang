@@ -364,6 +364,38 @@
   object-position: top;
 }
 
+/* 순서 바꾸기: 그림 아래 ‹ n번 › 단추, 끌어서 옮기기 */
+.me-preview-header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); }
+.me-preview-header span { flex: 1 1 auto; }
+.me-preview-reset { min-height: 28px; padding: 0 var(--sp-2); font-size: var(--fs-caption); gap: 4px; }
+.me-preview-item { cursor: grab; }
+.me-preview-item.dragging { opacity: 0.4; }
+.me-preview-item.drop-before { box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
+.me-preview-item.drop-after { box-shadow: inset -3px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
+.me-preview-move {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px;
+  font-size: var(--fs-caption);
+  color: var(--text-strong);
+  box-shadow: 0 -1px 0 var(--line);
+}
+.me-preview-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--icon-muted);
+  cursor: pointer;
+}
+.me-preview-step:hover:not(:disabled) { background: var(--fill-subtle); color: var(--text-strong); }
+.me-preview-step:disabled { opacity: 0.3; cursor: default; }
+
 /* 쪽 넘기기 */
 .me-pagination {
   display: flex;

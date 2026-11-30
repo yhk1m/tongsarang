@@ -27,9 +27,27 @@ async function loadFontData() {
   ]);
   _fontCache = {
     regular: arrayBufferToBase64(regularBuf),
-    bold: arrayBufferToBase64(boldBuf)
+    bold: arrayBufferToBase64(boldBuf),
+    hanja: await loadHanjaFont(baseUrl)
   };
   return _fontCache;
+}
+
+/** 해설의 한자만 담은 글꼴 (scripts/build_hanja_font.py). 못 불러오면 null 이고 한자는 빠진다 */
+async function loadHanjaFont(baseUrl) {
+  try {
+    const [fontResp, listResp] = await Promise.all([
+      fetch(`${baseUrl}fonts/TongsarangHanja-Regular.ttf`),
+      fetch(`${baseUrl}fonts/TongsarangHanja.txt`)
+    ]);
+    if (!fontResp.ok || !listResp.ok) return null;
+    return {
+      data: arrayBufferToBase64(await fontResp.arrayBuffer()),
+      chars: new Set([...(await listResp.text()).trim()])
+    };
+  } catch {
+    return null;
+  }
 }
 
 function registerFont(doc, fontData) {
@@ -37,6 +55,10 @@ function registerFont(doc, fontData) {
   doc.addFont('NanumGothic-Regular.ttf', 'NanumGothic', 'normal');
   doc.addFileToVFS('NanumGothic-Bold.ttf', fontData.bold);
   doc.addFont('NanumGothic-Bold.ttf', 'NanumGothic', 'bold');
+  if (fontData.hanja) {
+    doc.addFileToVFS('TongsarangHanja-Regular.ttf', fontData.hanja.data);
+    doc.addFont('TongsarangHanja-Regular.ttf', 'TongsarangHanja', 'normal');
+  }
 }
 
 // 과목 → 이미지 코드 매핑 (ImageModal과 동일)
@@ -48,6 +70,21 @@ const COL_GAP = 5;
 const COL_W = (PAGE_W - MARGIN * 2 - COL_GAP) / 2; // ~87.5mm
 const HEADER_H = 12;
 const USABLE_H = PAGE_H - MARGIN * 2 - HEADER_H;
+
+// 문제지 쪽 머리의 사이트 QR (public/qr-tongsarang.png, https://tongsarang.kr). 못 받으면 주소만 적는다.
+const SITE_URL_TEXT = 'https://tongsarang.kr';
+let _qrData = null;
+
+async function loadQr() {
+  if (_qrData) return _qrData;
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}qr-tongsarang.png`);
+    if (!res.ok) return null;
+    return `data:image/png;base64,${arrayBufferToBase64(await res.arrayBuffer())}`;
+  } catch {
+    return null;
+  }
+}
 
 /** timestamp for filenames: YYYYMMDD_HHmm */
 function fileTimestamp() {
@@ -69,6 +106,7 @@ function subjectLabel(questions) {
  */
 export async function generateMockExamPDF(questions, onProgress) {
   const fontData = await loadFontData();
+  _qrData = await loadQr();
 
   const imageDataList = await processQuestionImages(questions, onProgress);
   // 해설을 못 불러와도 문제지와 정답표는 만든다
@@ -442,10 +480,18 @@ function generateQuestionPDF(imageDataList, questions, fileName, fontData) {
  * Draw page header
  */
 function drawPageHeader(doc, pageNum) {
+  // 왼쪽 위: 사이트 QR 과 주소
+  const qrSize = 9;
+  let textX = MARGIN;
+  if (_qrData) {
+    doc.addImage(_qrData, 'PNG', MARGIN, MARGIN - 0.5, qrSize, qrSize);
+    textX = MARGIN + qrSize + 2.5;
+  }
   doc.setFont('NanumGothic', 'bold');
-  doc.setFontSize(11);
+  doc.setFontSize(10);
   doc.setTextColor(30, 30, 31);
-  doc.text('모의고사 문제지', MARGIN, MARGIN + 6);
+  // 글자 기준선을 QR 아래 끝에 맞춘다
+  doc.text(SITE_URL_TEXT, textX, _qrData ? MARGIN - 0.5 + qrSize : MARGIN + 6);
 
   doc.setFont('NanumGothic', 'normal');
   doc.setFontSize(9);
@@ -552,27 +598,32 @@ function generateAnswerPDF(questions, fileName, fontData, explanations = []) {
   doc.setLineWidth(0.3);
   doc.rect(MARGIN, tableTop, PAGE_W - MARGIN * 2, y - tableTop);
 
-  if (explanations.some(Boolean)) drawExplanations(doc, questions, explanations, multiSubject);
+  if (explanations.some(Boolean)) drawExplanations(doc, questions, explanations, multiSubject, fontData.hanja);
 
   doc.save(fileName);
 }
 
 // ── 정답표 다음 쪽: 문항 해설 ──
 
-const HANJA = '㐀-鿿豈-﫿';
+const HANJA_RE = /[㐀-鿿豈-﫿]/;
 const TAG_LINE = /^\[[가-힣\s]{1,10}\]/; // [출제의도], [오답풀이] 같은 꼬리표
+const HANJA_FONT = 'TongsarangHanja';
 
 /**
- * PDF 글꼴(나눔고딕)에는 한자가 없어 빈칸으로 찍힌다. 사단(四端)처럼 한자만 든 괄호는 통째로,
- * 나머지 한자 글자는 빼고 싣는다. [理氣互發說] 처럼 대괄호로 시작해 꼬리표로 잘못 나뉜 줄은 앞 줄에 붙인다.
+ * 해설 글을 PDF 에 맞게 다듬는다.
+ * 본문 글꼴(나눔고딕)에는 한자가 없어, 한자는 따로 실은 한자 글꼴(scripts/build_hanja_font.py)로 쓴다.
+ * 그 글꼴에도 없는 한자(해설지에서 깨져 나온 글자)는 빼고, 그렇게 비어 버린 괄호도 지운다.
+ * [理氣互發說] 처럼 대괄호로 시작해 꼬리표로 잘못 나뉜 줄은 앞 줄에 붙인다.
  */
-function textForPdf(text) {
-  const onlyHanja = new RegExp(`\\s*[(（\\[]\\s*[${HANJA}·,\\s]+[)）\\]]`, 'g');
-  const anyHanja = new RegExp(`[${HANJA}]`, 'g');
+export function textForPdf(text, hanjaSet = new Set()) {
+  const drop = ch => HANJA_RE.test(ch) && !hanjaSet.has(ch);
   const lines = [];
   for (const raw of text.split('\n')) {
     const t = raw.trim();
-    const line = t.replace(onlyHanja, '').replace(anyHanja, '').replace(/[ \t]{2,}/g, ' ').trim();
+    const line = [...t].filter(ch => !drop(ch)).join('')
+      .replace(/\s*[(（[]\s*[·,\s]*[)）\]]/g, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
     if (!line) continue;
     if (lines.length && t.startsWith('[') && !TAG_LINE.test(t)) {
       lines[lines.length - 1] += ' ' + line;
@@ -582,6 +633,19 @@ function textForPdf(text) {
   }
   return lines.join('\n');
 }
+
+/** 글을 한자 덩어리와 나머지 덩어리로 나눈다 */
+function scriptRuns(str) {
+  const runs = [];
+  for (const ch of str) {
+    const hanja = HANJA_RE.test(ch);
+    const last = runs[runs.length - 1];
+    if (last && last.hanja === hanja) last.t += ch;
+    else runs.push({ t: ch, hanja });
+  }
+  return runs;
+}
+
 const EX_W = PAGE_W - MARGIN * 2;
 const EX_LINE = 5;       // 본문 줄 간격 (mm)
 const EX_BOTTOM = PAGE_H - MARGIN;
@@ -590,7 +654,8 @@ const EX_BOTTOM = PAGE_H - MARGIN;
  * 정답표 뒤에 새 쪽을 열어 문항마다 해설을 적는다.
  * 학력평가는 교육청 해설 글, 수능과 모의평가(그리고 글을 못 뽑은 학력평가)는 EBSi 해설지 링크.
  */
-function drawExplanations(doc, questions, explanations, multiSubject) {
+function drawExplanations(doc, questions, explanations, multiSubject, hanja) {
+  const hanjaSet = hanja ? hanja.chars : new Set();
   doc.addPage();
   let y = MARGIN + 10;
   doc.setFont('NanumGothic', 'bold');
@@ -604,6 +669,36 @@ function drawExplanations(doc, questions, explanations, multiSubject) {
       doc.addPage();
       y = MARGIN + 6;
     }
+  };
+
+  // 한자는 한자 글꼴로, 나머지는 나눔고딕 보통으로 재고 쓴다
+  const useFont = isHanja => doc.setFont(isHanja ? HANJA_FONT : 'NanumGothic', 'normal');
+  const widthOf = str => scriptRuns(str).reduce((w, r) => { useFont(r.hanja); return w + doc.getTextWidth(r.t); }, 0);
+  const drawMixed = (str, x) => {
+    for (const r of scriptRuns(str)) {
+      useFont(r.hanja);
+      doc.text(r.t, x, y);
+      x += doc.getTextWidth(r.t);
+    }
+  };
+  /** 띄어쓰기에서 줄을 바꾸고, 한 낱말이 줄보다 길면 글자 단위로 자른다. 첫 줄 폭은 따로 */
+  const wrap = (str, firstW, restW) => {
+    const lines = [];
+    let cur = '';
+    const limit = () => (lines.length ? restW : firstW);
+    for (const word of str.split(/(\s+)/)) {
+      if (!word) continue;
+      const next = cur + word;
+      if (widthOf(next.trimEnd()) <= limit()) { cur = next; continue; }
+      if (cur.trim()) { lines.push(cur.trimEnd()); cur = ''; }
+      if (/^\s+$/.test(word)) continue;
+      for (const ch of word) {
+        if (cur && widthOf(cur + ch) > limit()) { lines.push(cur); cur = ''; }
+        cur += ch;
+      }
+    }
+    if (cur.trim()) lines.push(cur.trimEnd());
+    return lines;
   };
 
   questions.forEach((q, i) => {
@@ -625,7 +720,7 @@ function drawExplanations(doc, questions, explanations, multiSubject) {
 
     doc.setFontSize(9);
     if (ex && ex.text) {
-      for (const raw of textForPdf(ex.text).split('\n')) {
+      for (const raw of textForPdf(ex.text, hanjaSet).split('\n')) {
         const line = raw.trim();
         if (line) drawParagraph(line);
       }
@@ -661,10 +756,10 @@ function drawExplanations(doc, questions, explanations, multiSubject) {
 
   /** 한 문단. [출제의도] 같은 꼬리표는 굵게 쓰고 그 뒤에 글을 이어 쓴다 */
   function drawParagraph(line) {
-    const m = /^\[([^\]]+)\]\s*(.*)$/.exec(line);
+    const m = TAG_LINE.test(line) ? /^\[([^\]]+)\]\s*(.*)$/.exec(line) : null;
     let x = MARGIN + 2;
     let rest = line;
-    let width = EX_W - 4;
+    let firstW = EX_W - 4;
     doc.setTextColor(66, 66, 69);
     if (m) {
       const tag = `[${m[1]}] `;
@@ -673,22 +768,15 @@ function drawExplanations(doc, questions, explanations, multiSubject) {
       doc.text(tag, x, y);
       const tw = doc.getTextWidth(tag);
       x += tw;
-      width -= tw;
+      firstW -= tw;
       rest = m[2];
     }
-    doc.setFont('NanumGothic', 'normal');
     if (!rest) { y += EX_LINE; return; }
-    // 첫 줄은 꼬리표 옆 남은 폭에, 다음 줄부터는 온 폭에
-    const first = doc.splitTextToSize(rest, width)[0];
-    room(EX_LINE);
-    doc.text(first, x, y);
-    y += EX_LINE;
-    const remain = rest.slice(first.length).trim();
-    if (!remain) return;
-    for (const l of doc.splitTextToSize(remain, EX_W - 4)) {
+    wrap(rest, firstW, EX_W - 4).forEach((l, li) => {
       room(EX_LINE);
-      doc.text(l, MARGIN + 2, y);
+      drawMixed(l, li === 0 ? x : MARGIN + 2);
       y += EX_LINE;
-    }
+    });
   }
 }
+

@@ -2,6 +2,7 @@
 import { generateMockExamPDF, planBundles } from './MockExamPDF.js';
 import { imageFileNameOf, questionKey } from '../core/questionKey.js';
 import { icon } from './icons.js';
+import { FavoriteStore } from '../core/FavoriteStore.js';
 
 /*
   모의고사 만들기: 한 화면에서 과목을 오가며 문항을 고르고 PDF로 만든다.
@@ -41,10 +42,12 @@ function rank(list, v) {
 let ALL = [];
 let SUBJECTS = [];
 const checked = new Set(); // ALL 의 _idx
+// 사용자가 바꾼 문항 순서 (ALL 의 _idx). null 이면 원래 순서(시험 최신순, 번호순)
+let customOrder = null;
 
 let state = {
   subject: '',   // '' = 모든 과목
-  filters: {},   // year, grade, category, chapter, standard, difficulty, accuracy, keyword
+  filters: {},   // year, grade, category, chapter, standard, difficulty, accuracy, favorite, keyword
   page: 1,
   view: [],      // 지금 조건에 맞는 문항
 };
@@ -104,9 +107,12 @@ export async function openMockExam(currentSubject, dm, linkerStore) {
     return;
   }
 
-  // 성취기준 연결은 관리자가 바꿀 수 있으니 열 때마다 다시 읽는다
+  // 성취기준 연결은 관리자가 바꿀 수 있고 즐겨찾기는 본 화면에서 바뀌니 열 때마다 다시 읽는다
+  // (즐겨찾기 키는 App.js 와 같은 '과목|문항 키')
+  const favorites = new FavoriteStore('tongsarang_favorites');
   for (const q of ALL) {
     q._std = (linkerStore ? linkerStore.getMapping(q._subject, q) : null) || q.성취기준 || '';
+    q._fav = favorites.has(`${q._subject}|${questionKey(q)}`);
   }
 
   // 조건은 처음으로, 과목은 본 화면에서 보던 과목으로. 고른 문항은 그대로 둔다.
@@ -158,6 +164,7 @@ function matches(q, skipKey) {
     const [lo, hi] = f.accuracy.split('-').map(Number);
     if (isNaN(rate) || rate < lo || rate > hi) return false;
   }
+  if (skipKey !== 'favorite' && f.favorite === 'only' && !q._fav) return false;
   if (skipKey !== 'keyword' && f.keyword) {
     const text = `${q.발문 || ''} ${q.문항내용 || ''}`.toLowerCase();
     if (!text.includes(f.keyword.toLowerCase())) return false;
@@ -279,13 +286,24 @@ function renderFilterBar() {
     </select>
   </label>`;
 
+  // 즐겨찾기: 다른 조건에 맞는 즐겨찾기 문항 수를 함께 보여 준다
+  const fav = state.filters.favorite || '';
+  const favCount = ALL.reduce((n, q) => n + (q._fav && matches(q, 'favorite') ? 1 : 0), 0);
+  const favSelect = `<label class="me-field${fav ? ' is-set' : ''}">
+    <span class="me-field-label">즐겨찾기</span>
+    <select data-key="favorite">
+      <option value="">전체</option>
+      <option value="only"${fav ? ' selected' : ''}${!fav && favCount === 0 ? ' disabled' : ''}>즐겨찾기만 (${favCount.toLocaleString()}문항)</option>
+    </select>
+  </label>`;
+
   const active = Object.values(state.filters).filter(Boolean).length;
 
   if (keepKeyword) {
     // 검색어를 치는 중에는 입력 칸을 다시 만들지 않는다 (글자, 커서가 날아가지 않게)
     bar.querySelectorAll('.me-field').forEach(el => el.remove());
     bar.querySelector('.me-filter-reset')?.remove();
-    bar.querySelector('.me-search').insertAdjacentHTML('afterend', selects + accSelect + resetButton(active));
+    bar.querySelector('.me-search').insertAdjacentHTML('afterend', selects + accSelect + favSelect + resetButton(active));
     return;
   }
 
@@ -294,7 +312,7 @@ function renderFilterBar() {
       ${icon.search(16)}
       <input id="meFilterKeyword" type="search" placeholder="발문, 내용으로 찾기" aria-label="발문, 내용으로 찾기" value="${escHtml(state.filters.keyword || '')}">
     </div>
-    ${selects}${accSelect}${resetButton(active)}
+    ${selects}${accSelect}${favSelect}${resetButton(active)}
   `;
 }
 
@@ -401,8 +419,30 @@ function getQuestionImageUrl(q) {
   return `${import.meta.env.BASE_URL}images/${encodeURIComponent(q._subject)}/${fileName}.jpg`;
 }
 
+/** PDF 에 들어갈 순서. 순서를 바꿨으면 그 순서대로, 그 뒤에 새로 고른 문항은 원래 순서로 뒤에 붙인다 */
 function pickedSorted() {
-  return [...checked].sort((a, b) => a - b).map(i => ALL[i]);
+  const sorted = [...checked].sort((a, b) => a - b);
+  if (!customOrder) return sorted.map(i => ALL[i]);
+  const kept = customOrder.filter(i => checked.has(i));
+  const keptSet = new Set(kept);
+  return [...kept, ...sorted.filter(i => !keptSet.has(i))].map(i => ALL[i]);
+}
+
+/** 고른 문항 하나를 to 자리(0부터)로 옮긴다 */
+function moveTo(idx, to) {
+  const list = pickedSorted().map(q => q._idx);
+  const from = list.indexOf(idx);
+  if (from < 0) return;
+  list.splice(from, 1);
+  list.splice(Math.max(0, Math.min(to, list.length)), 0, idx);
+  const original = [...checked].sort((a, b) => a - b);
+  customOrder = list.join() === original.join() ? null : list;
+  refreshSelection();
+}
+
+function clearPicked() {
+  checked.clear();
+  customOrder = null;
 }
 
 function renderPreview() {
@@ -420,17 +460,24 @@ function renderPreview() {
     return '';
   };
   container.innerHTML = `
-    <div class="me-preview-header">고른 문항 ${items.length}개 <span>PDF에 이 순서로 들어가요</span></div>
+    <div class="me-preview-header">고른 문항 ${items.length}개 <span>PDF에 이 순서로 들어가요. 화살표를 누르거나 그림을 끌어서 순서를 바꿀 수 있어요</span>
+      ${customOrder ? `<button type="button" class="btn btn-ghost me-preview-reset" id="meOrderReset">${icon.reset(14)}원래 순서로</button>` : ''}
+    </div>
     <div class="me-preview-list">
       ${items.map((q, i) => {
         const label = `${multi ? q._subject + ' ' : ''}${q.학년도} ${q.학년 ? q.학년 + ' ' : ''}${q.분류} ${q.번호}번`;
-        return `<div class="me-preview-item">
+        return `<div class="me-preview-item" draggable="true" data-idx="${q._idx}">
           <div class="me-preview-item-header">
             <span class="me-preview-label" title="${escHtml(label)}">${escHtml(label)}</span>
             <button class="me-preview-remove" data-idx="${q._idx}" aria-label="${escHtml(label)} 빼기">${icon.close(14)}</button>
           </div>
           ${note(q, i) ? `<div class="me-preview-note">${note(q, i)}</div>` : ''}
-          <img src="${getQuestionImageUrl(q)}" alt="${escHtml(label)}" loading="lazy">
+          <img src="${getQuestionImageUrl(q)}" alt="${escHtml(label)}" loading="lazy" draggable="false">
+          <div class="me-preview-move">
+            <button type="button" class="me-preview-step" data-idx="${q._idx}" data-to="${i - 1}" aria-label="${i + 1}번을 앞으로" ${i === 0 ? 'disabled' : ''}>${icon.chevronLeft(14)}</button>
+            <span class="num">${i + 1}번</span>
+            <button type="button" class="me-preview-step" data-idx="${q._idx}" data-to="${i + 1}" aria-label="${i + 1}번을 뒤로" ${i === items.length - 1 ? 'disabled' : ''}>${icon.chevronRight(14)}</button>
+          </div>
         </div>`;
       }).join('')}
     </div>
@@ -525,18 +572,71 @@ function bindPickerEvents() {
     footer.dataset.bound = '1';
     footer.addEventListener('click', e => {
       if (e.target.closest('#meClearAll')) {
-        checked.clear();
+        clearPicked();
         refreshSelection();
       } else if (e.target.closest('#meGenPDF')) {
         if (checked.size > 0) startPDFGeneration(pickedSorted());
       }
     });
-    document.getElementById('mePreview').addEventListener('click', e => {
+    const preview = document.getElementById('mePreview');
+    preview.addEventListener('click', e => {
+      if (e.target.closest('#meOrderReset')) {
+        customOrder = null;
+        refreshSelection();
+        return;
+      }
+      const step = e.target.closest('.me-preview-step');
+      if (step) {
+        moveTo(Number(step.dataset.idx), Number(step.dataset.to));
+        return;
+      }
       const btn = e.target.closest('.me-preview-remove');
       if (!btn) return;
       checked.delete(Number(btn.dataset.idx));
       refreshSelection();
     });
+
+    // 끌어서 옮기기: 놓은 그림의 가운데보다 왼쪽이면 그 앞, 오른쪽이면 그 뒤로
+    let dragIdx = null;
+    const dropSpot = e => {
+      const item = e.target.closest('.me-preview-item');
+      if (!item) return null;
+      const r = item.getBoundingClientRect();
+      const pos = [...item.parentNode.children].indexOf(item);
+      return { item, pos, after: e.clientX >= r.left + r.width / 2 };
+    };
+    const clearMarks = () => preview.querySelectorAll('.drop-before, .drop-after, .dragging')
+      .forEach(el => el.classList.remove('drop-before', 'drop-after', 'dragging'));
+    preview.addEventListener('dragstart', e => {
+      const item = e.target.closest('.me-preview-item');
+      if (!item) return;
+      dragIdx = Number(item.dataset.idx);
+      item.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(dragIdx));
+    });
+    preview.addEventListener('dragover', e => {
+      if (dragIdx === null) return;
+      const spot = dropSpot(e);
+      if (!spot) return;
+      e.preventDefault();
+      preview.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+      spot.item.classList.add(spot.after ? 'drop-after' : 'drop-before');
+    });
+    preview.addEventListener('drop', e => {
+      if (dragIdx === null) return;
+      e.preventDefault();
+      const spot = dropSpot(e);
+      const idx = dragIdx;
+      dragIdx = null;
+      clearMarks();
+      if (!spot) return;
+      // 놓을 자리(빼내기 전 기준)를 빼낸 뒤 자리로 바꾼다
+      const from = pickedSorted().findIndex(q => q._idx === idx);
+      const to = spot.pos + (spot.after ? 1 : 0);
+      moveTo(idx, to > from ? to - 1 : to);
+    });
+    preview.addEventListener('dragend', () => { dragIdx = null; clearMarks(); });
   }
 }
 
@@ -558,7 +658,7 @@ async function startPDFGeneration(questions) {
       if (bar) bar.style.width = `${Math.round((done / total) * 100)}%`;
     });
     // 다 만들었으면 고른 문항을 비우고 닫는다
-    checked.clear();
+    clearPicked();
     closeMockExam();
   } catch (err) {
     body.innerHTML = `<div class="me-no-data"><strong>PDF를 만들지 못했어요</strong><span>고른 문항은 그대로 있어요. 문항 고르기로 돌아가 다시 만들어 주세요.</span><small>${escHtml(err.message)}</small><button type="button" class="btn btn-secondary" id="meBackToPicker">문항 고르기로 돌아가기</button></div>`;
