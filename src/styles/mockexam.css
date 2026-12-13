@@ -454,6 +454,20 @@
 .me-no-data small { margin-top: var(--sp-3); font-size: var(--fs-caption); color: var(--text-muted); }
 .me-no-data .btn { margin-top: var(--sp-4); }
 
+/* 다 만든 뒤: 파일마다 받기 단추 (한 번에 둘을 받으면 브라우저가 여러 파일 허용을 묻는다) */
+.me-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-12) var(--sp-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+.me-done strong { font-size: var(--fs-title-s); font-weight: var(--fw-semibold); color: var(--text-strong); }
+.me-done-files { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-5); }
+.me-done-file { min-width: 180px; }
+
 @media (max-width: 768px) {
   .mockexam-wizard {
     width: 100%;

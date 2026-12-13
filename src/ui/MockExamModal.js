@@ -664,19 +664,41 @@ async function startPDFGeneration(questions) {
   document.getElementById('mePreview').innerHTML = '';
 
   try {
-    await generateMockExamPDF(questions, (done, total) => {
+    const files = await generateMockExamPDF(questions, (done, total) => {
       const el = document.getElementById('mePdfProgress');
       if (el) el.textContent = `${done} / ${total}`;
       const bar = document.getElementById('mePdfBar');
       if (bar) bar.style.width = `${Math.round((done / total) * 100)}%`;
     });
-    // 다 만들었으면 고른 문항을 비우고 닫는다
+    // 다 만들었으면 고른 문항을 비우고, 파일은 단추를 하나씩 눌러 받게 한다
     checked.clear();
-    closeMockExam();
+    renderDownloads(files, questions.length);
   } catch (err) {
     body.innerHTML = `<div class="me-no-data"><strong>PDF를 만들지 못했어요</strong><span>고른 문항은 그대로 있어요. 문항 고르기로 돌아가 다시 만들어 주세요.</span><small>${escHtml(err.message)}</small><button type="button" class="btn btn-secondary" id="meBackToPicker">문항 고르기로 돌아가기</button></div>`;
     document.getElementById('meBackToPicker').addEventListener('click', renderPicker);
   }
+}
+
+/** 다 만든 PDF 두 개를 단추로 하나씩 받는 화면 */
+function renderDownloads(files, count) {
+  const body = document.getElementById('meBody');
+  body.innerHTML = `<div class="me-done">
+    <strong>${count}문항 모의고사를 다 만들었어요</strong>
+    <span>파일마다 단추를 눌러 받아 주세요.</span>
+    <div class="me-done-files">
+      <button type="button" class="btn btn-primary me-done-file" data-file="question">${icon.download()}문제지 받기</button>
+      <button type="button" class="btn btn-secondary me-done-file" data-file="answer">${icon.download()}정답표와 해설 받기</button>
+    </div>
+  </div>`;
+  document.getElementById('meFooter').innerHTML = `
+    <div class="me-footer-right" style="margin-left: auto"><button type="button" class="btn btn-ghost" id="meDoneClose">닫기</button></div>`;
+  body.querySelectorAll('.me-done-file').forEach(btn => {
+    btn.addEventListener('click', () => {
+      files[btn.dataset.file].save();
+      btn.innerHTML = `${icon.check()}${btn.dataset.file === 'question' ? '문제지' : '정답표와 해설'} 다시 받기`;
+    });
+  });
+  document.getElementById('meDoneClose').addEventListener('click', closeMockExam);
 }
 
 function escHtml(str) {

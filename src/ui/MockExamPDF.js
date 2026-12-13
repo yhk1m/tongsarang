@@ -103,6 +103,9 @@ function subjectLabel(questions) {
  * Generate mock exam PDF (question sheet + answer sheet, 정답표 뒤에 해설)
  * @param {Array} questions - selected question objects with _subject field (and _bundle when it is a bundle)
  * @param {Function} onProgress - callback(done, total)
+ * @returns {Promise<{question:{name,save}, answer:{name,save}}>}
+ *   바로 저장하지 않는다. 한 번 누름에 파일 둘을 내려받으면 브라우저가 "여러 파일 다운로드" 허용을 따로 물어,
+ *   허용하지 않으면 하나만 받기 때문이다. 단추마다 save() 를 불러 하나씩 받게 한다.
  */
 export async function generateMockExamPDF(questions, onProgress) {
   const fontData = await loadFontData();
@@ -116,8 +119,13 @@ export async function generateMockExamPDF(questions, onProgress) {
 
   const ts = fileTimestamp();
   const label = subjectLabel(questions);
-  generateQuestionPDF(imageDataList, questions, `${ts}_${label}_문제지.pdf`, fontData);
-  generateAnswerPDF(questions, `${ts}_${label}_정답표.pdf`, fontData, explanations);
+  const qDoc = generateQuestionPDF(imageDataList, questions, fontData);
+  const aDoc = generateAnswerPDF(questions, fontData, explanations);
+  const file = (doc, name) => ({ name, save: () => doc.save(name) });
+  return {
+    question: file(qDoc, `${ts}_${label}_문제지.pdf`),
+    answer: file(aDoc, `${ts}_${label}_정답표.pdf`),
+  };
 }
 
 /** 문항 그림을 번호 바꾸기, 묶음 자료 정리까지 마친 { dataUrl, width, height } 목록으로 */
@@ -406,7 +414,7 @@ function loadAndProcessImage(question, newNumber, plan = { kind: 'normal' }) {
 /**
  * Generate the question sheet PDF with 2-column layout
  */
-function generateQuestionPDF(imageDataList, questions, fileName, fontData) {
+function generateQuestionPDF(imageDataList, questions, fontData) {
   const doc = new jsPDF('p', 'mm', 'a4');
   registerFont(doc, fontData);
 
@@ -473,7 +481,7 @@ function generateQuestionPDF(imageDataList, questions, fileName, fontData) {
     doc.line(dividerX, MARGIN + HEADER_H, dividerX, PAGE_H - MARGIN);
   }
 
-  doc.save(fileName);
+  return doc;
 }
 
 /**
@@ -502,7 +510,7 @@ function drawPageHeader(doc, pageNum) {
 /**
  * Generate the answer sheet PDF
  */
-function generateAnswerPDF(questions, fileName, fontData, explanations = []) {
+function generateAnswerPDF(questions, fontData, explanations = []) {
   const doc = new jsPDF('p', 'mm', 'a4');
   registerFont(doc, fontData);
 
@@ -595,7 +603,7 @@ function generateAnswerPDF(questions, fileName, fontData, explanations = []) {
 
   if (explanations.some(Boolean)) drawExplanations(doc, questions, explanations, multiSubject, fontData.hanja);
 
-  doc.save(fileName);
+  return doc;
 }
 
 // ── 정답표 다음 쪽: 문항 해설 ──
