@@ -43,6 +43,9 @@ let ALL = [];
 let SUBJECTS = [];
 const checked = new Set(); // ALL 의 _idx. 넣은 순서가 곧 PDF 순서다 (Set 은 넣은 순서를 지킨다)
 
+// 다 만든 PDF 중 아직 받지 않은 파일 ('question', 'answer'). 받기 화면이 아니면 null
+let notDownloaded = null;
+
 let state = {
   subject: '',   // '' = 모든 과목
   filters: {},   // year, grade, category, chapter, standard, difficulty, accuracy, favorite, keyword
@@ -68,17 +71,21 @@ export function renderMockExamModal() {
 
 export function bindMockExamEvents() {
   const modal = document.getElementById('mockExamModal');
-  document.getElementById('meClose').addEventListener('click', closeMockExam);
+  document.getElementById('meClose').addEventListener('click', requestClose);
   modal.addEventListener('click', e => {
-    if (e.target === modal) closeMockExam();
+    if (e.target === modal) requestClose();
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && modal.classList.contains('open')) closeMockExam();
+    if (e.key !== 'Escape' || !modal.classList.contains('open')) return;
+    // 확인 창이 떠 있으면 Esc 는 확인 창만 닫는다 (모의고사 창은 그대로)
+    if (document.getElementById('meConfirm')) hideCloseConfirm();
+    else requestClose();
   });
   document.querySelector('.mockexam-wizard').addEventListener('click', e => e.stopPropagation());
 }
 
 export async function openMockExam(currentSubject, dm, linkerStore) {
+  notDownloaded = null; // 만드는 중에 닫았다가 다시 열면 받기 화면이 아니라 고르기 화면이다
   document.getElementById('mockExamModal').classList.add('open');
   document.body.style.overflow = 'hidden';
 
@@ -144,8 +151,42 @@ function bundleBadge(q) {
 }
 
 function closeMockExam() {
+  hideCloseConfirm();
+  notDownloaded = null;
   document.getElementById('mockExamModal').classList.remove('open');
   document.body.style.overflow = '';
+}
+
+const FILE_NAMES = { question: '문제지', answer: '정답표와 해설' };
+
+/** 닫기(X, 닫기 단추, 바깥 누르기, Esc). 다 만든 PDF 중 안 받은 게 있으면 먼저 묻는다 */
+function requestClose() {
+  if (document.getElementById('meConfirm')) return;
+  if (notDownloaded && notDownloaded.size > 0) showCloseConfirm();
+  else closeMockExam();
+}
+
+function showCloseConfirm() {
+  const left = notDownloaded.size > 1 ? '문제지와 정답표를' : notDownloaded.has('question') ? '문제지를' : '정답표와 해설을';
+  const wrap = document.createElement('div');
+  wrap.className = 'me-confirm';
+  wrap.id = 'meConfirm';
+  wrap.innerHTML = `<div class="me-confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="meConfirmTitle" aria-describedby="meConfirmText">
+    <strong id="meConfirmTitle">아직 받지 않은 파일이 있어요</strong>
+    <p id="meConfirmText">${left} 아직 받지 않았어요. 창을 닫으면 모의고사를 처음부터 다시 만들어야 해요.</p>
+    <div class="me-confirm-actions">
+      <button type="button" class="btn btn-secondary" id="meConfirmClose">그래도 닫기</button>
+      <button type="button" class="btn btn-primary" id="meConfirmStay">돌아가서 받기</button>
+    </div>
+  </div>`;
+  document.querySelector('.mockexam-wizard').appendChild(wrap);
+  document.getElementById('meConfirmClose').addEventListener('click', closeMockExam);
+  document.getElementById('meConfirmStay').addEventListener('click', hideCloseConfirm);
+  document.getElementById('meConfirmStay').focus();
+}
+
+function hideCloseConfirm() {
+  document.getElementById('meConfirm')?.remove();
 }
 
 // ── 거르기 ──
@@ -672,6 +713,7 @@ async function startPDFGeneration(questions) {
     });
     // 다 만들었으면 고른 문항을 비우고, 파일은 단추를 하나씩 눌러 받게 한다
     checked.clear();
+    notDownloaded = new Set(['question', 'answer']);
     renderDownloads(files, questions.length);
   } catch (err) {
     body.innerHTML = `<div class="me-no-data"><strong>PDF를 만들지 못했어요</strong><span>고른 문항은 그대로 있어요. 문항 고르기로 돌아가 다시 만들어 주세요.</span><small>${escHtml(err.message)}</small><button type="button" class="btn btn-secondary" id="meBackToPicker">문항 고르기로 돌아가기</button></div>`;
@@ -695,10 +737,11 @@ function renderDownloads(files, count) {
   body.querySelectorAll('.me-done-file').forEach(btn => {
     btn.addEventListener('click', () => {
       files[btn.dataset.file].save();
-      btn.innerHTML = `${icon.check()}${btn.dataset.file === 'question' ? '문제지' : '정답표와 해설'} 다시 받기`;
+      notDownloaded?.delete(btn.dataset.file);
+      btn.innerHTML = `${icon.check()}${FILE_NAMES[btn.dataset.file]} 다시 받기`;
     });
   });
-  document.getElementById('meDoneClose').addEventListener('click', closeMockExam);
+  document.getElementById('meDoneClose').addEventListener('click', requestClose);
 }
 
 function escHtml(str) {

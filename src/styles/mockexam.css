@@ -25,7 +25,32 @@
   border-radius: var(--r-sheet);
   box-shadow: var(--shadow-3);
   overflow: hidden;
+  position: relative;
 }
+
+/* 받지 않은 PDF 가 있을 때 닫기 확인 창 (모의고사 창 위에 덮는다) */
+.me-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+  background: rgba(0, 0, 0, 0.4);
+}
+.me-confirm-box {
+  width: 100%;
+  max-width: 360px;
+  padding: var(--sp-6) var(--sp-5) var(--sp-5);
+  background: var(--surface-raised);
+  border-radius: var(--r-sheet);
+  box-shadow: var(--shadow-3);
+}
+.me-confirm-box strong { display: block; font-size: var(--fs-title-s); font-weight: var(--fw-semibold); color: var(--text-strong); }
+.me-confirm-box p { margin: var(--sp-2) 0 0; font-size: var(--fs-body); color: var(--text-muted); line-height: 1.6; }
+.me-confirm-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-5); }
+.me-confirm-actions .btn { flex: 1; }
 
 /* 머리 */
 .me-header {
