@@ -25,8 +25,8 @@ export function renderHeader(subjectMenuButton = '') {
 export function renderFooter() {
   return `
     <footer class="site-footer">
-      <span>만든 사람 양정고등학교 지리교사 김용현</span>
-      <a href="mailto:bgnlkim@gmail.com">bgnlkim@gmail.com</a>
+      <span>© 2026 Yonghyun Kim</span>
+      <a href="mailto:yhk1m@muse.ai">yhk1m@muse.ai</a>
     </footer>
   `;
 }
